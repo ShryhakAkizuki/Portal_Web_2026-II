@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Mesh, MeshBasicMaterial, Scene } from 'three';
+import { Group, Mesh, MeshBasicMaterial, Scene } from 'three';
 import { EventBus } from '../../src/core/EventBus';
 import { PhysicsWorld } from '../../src/systems/PhysicsWorld';
 import { ExitZone } from '../../src/gameplay/ExitZone';
@@ -33,7 +33,7 @@ describe('ExitZone (T32)', () => {
       userData: { kind: 'player' },
     });
 
-  it('cuerpo fixed sensor cuboide size/2 y malla verde semitransparente', () => {
+  it('cuerpo fixed sensor cuboide size/2 y malla verde semitransparente animada', () => {
     const zone = makeZone();
     expect(zone.kind).toBe('exit');
     expect(zone.body!.userData.kind).toBe('sensor');
@@ -43,11 +43,13 @@ describe('ExitZone (T32)', () => {
     expect(b.max[1] - b.min[1]).toBeCloseTo(1, 5);
     expect(b.max[2] - b.min[2]).toBeCloseTo(1, 5);
 
-    expect(zone.mesh).toBeInstanceOf(Mesh);
-    const mat = (zone.mesh as Mesh).material as MeshBasicMaterial;
+    // La malla es un grupo (núcleo luminoso + marco animado).
+    expect(zone.mesh).toBeInstanceOf(Group);
+    const glow = (zone.mesh as Group).children.find((c): c is Mesh => c instanceof Mesh)!;
+    expect(glow).toBeDefined();
+    const mat = glow.material as MeshBasicMaterial;
     expect(mat.color.getHex()).toBe(0x57c46b);
     expect(mat.transparent).toBe(true);
-    expect(mat.opacity).toBeCloseTo(0.25, 5);
     expect(mat.depthWrite).toBe(false);
     zone.dispose();
   });

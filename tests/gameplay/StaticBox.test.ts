@@ -54,13 +54,13 @@ describe('StaticBox (T14)', () => {
     expect(scene.children).toContain(mesh);
   });
 
-  it('el color por defecto depende de portalable (0xd9dde6 portalable, 0x4a4f5c no)', () => {
+  it('el color por defecto depende de portalable (0xd9dde6 portalable, 0x787c82 hormigón)', () => {
     const portalable = new StaticBox('p', def([0, 0, -10], [2, 4, 0.5], true), deps);
     const normal = new StaticBox('n', def([0, 0, 0], [2, 1, 2]), deps);
     const colorP = (portalable.mesh as Mesh).material as MeshStandardMaterial;
     const colorN = (normal.mesh as Mesh).material as MeshStandardMaterial;
     expect(colorP.color.getHex()).toBe(0xd9dde6);
-    expect(colorN.color.getHex()).toBe(0x4a4f5c);
+    expect(colorN.color.getHex()).toBe(0x787c82);
   });
 
   it('dispose quita el cuerpo y la malla, libera geometría y material; es idempotente', () => {
