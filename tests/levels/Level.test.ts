@@ -62,6 +62,7 @@ class FakePortals implements IPortalSystem {
     return false;
   }
   remove(): void {}
+  clear(): void {}
   get(): null {
     return null;
   }

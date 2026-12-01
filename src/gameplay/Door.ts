@@ -1,5 +1,6 @@
 import { BoxGeometry, Mesh, MeshStandardMaterial } from 'three';
 import type { DoorDef, Vec3 } from '../types/contracts';
+import { makeDoorTexture } from '../systems/textures';
 import { Mechanism, type MechanismDeps } from './Mechanism';
 
 const OPEN_SPEED = 1 / 0.5;
@@ -32,9 +33,15 @@ export class Door extends Mechanism {
       userData: { entityId: def.id, kind: 'door' },
     });
 
+    const doorTex = makeDoorTexture();
     const mesh = new Mesh(
       new BoxGeometry(def.size[0], def.size[1], def.size[2]),
-      new MeshStandardMaterial({ color: 0x7d8aa0, roughness: 0.5, metalness: 0.3 }),
+      new MeshStandardMaterial({
+        color: doorTex !== null ? 0xffffff : 0x7d8aa0,
+        map: doorTex,
+        roughness: 0.5,
+        metalness: 0.4,
+      }),
     );
     mesh.position.set(def.position[0], def.position[1], def.position[2]);
     this.attachMesh(mesh);

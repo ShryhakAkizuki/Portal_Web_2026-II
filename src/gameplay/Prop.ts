@@ -1,5 +1,6 @@
 import { BoxGeometry, Mesh, MeshStandardMaterial } from 'three';
 import { BaseEntity, type EntityDeps } from './Entity';
+import { makeCrateTexture } from '../systems/textures';
 import { PROP_IMPACT } from '../config';
 import type { IEventBus, IPlayer, IProp, Vec3 } from '../types/contracts';
 
@@ -25,9 +26,17 @@ export class Prop extends BaseEntity implements IProp {
       userData: { entityId: id, kind: 'prop' },
     });
 
+    const crate = makeCrateTexture();
     const mesh = new Mesh(
       new BoxGeometry(0.6, 0.6, 0.6),
-      new MeshStandardMaterial({ color: 0xf2a03d, roughness: 0.6, metalness: 0.1 }),
+      new MeshStandardMaterial({
+        color: crate !== null ? 0xffffff : 0xf2a03d,
+        map: crate,
+        roughness: 0.5,
+        metalness: 0.35,
+        emissive: 0x0a2240,
+        emissiveIntensity: crate !== null ? 0.5 : 0,
+      }),
     );
     mesh.position.set(position[0], position[1], position[2]);
     this.attachMesh(mesh);

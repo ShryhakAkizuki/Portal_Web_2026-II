@@ -28,9 +28,13 @@ export class PropHolder implements Controller {
   private readonly player: IPlayer;
   private readonly bus: IEventBus;
   private readonly getEntity: (id: string) => Entity | undefined;
+  private readonly offBus: () => void;
 
   private held: IProp | null = null;
   private canGrabValue = false;
+  // Cuando el jugador o el cubo sostenido cruza un portal, su posición salta de
+  // golpe: hay que resincronizar el agarre (no soltar por "distancia excesiva").
+  private resyncHold = false;
 
   constructor(deps: PropHolderDeps) {
     this.physics = deps.physics;
@@ -38,6 +42,11 @@ export class PropHolder implements Controller {
     this.player = deps.player;
     this.bus = deps.bus;
     this.getEntity = deps.getEntity;
+    this.offBus = this.bus.on('portal:crossed', (d) => {
+      if (this.held && (d.entityId === 'player' || d.entityId === this.held.id)) {
+        this.resyncHold = true;
+      }
+    });
   }
 
   get canGrab(): boolean {
@@ -74,6 +83,21 @@ export class PropHolder implements Controller {
       const body = this.held.body;
       const eye = this.player.eyePosition;
       const dir = this.player.lookDirection();
+
+      // Tras cruzar un portal, recolocar el cubo delante de la cámara en vez de
+      // soltarlo por el salto de posición.
+      if (this.resyncHold) {
+        this.resyncHold = false;
+        const target: [number, number, number] = [
+          eye[0] + dir[0] * HOLD_DISTANCE,
+          eye[1] + dir[1] * HOLD_DISTANCE,
+          eye[2] + dir[2] * HOLD_DISTANCE,
+        ];
+        this.physics.setPose(body, target);
+        this.physics.setVelocity(body, [0, 0, 0], [0, 0, 0]);
+        this.held.resetInterpolation();
+      }
+
       const pos = this.physics.getPose(body).position;
       const dx = eye[0] + dir[0] * HOLD_DISTANCE - pos[0];
       const dy = eye[1] + dir[1] * HOLD_DISTANCE - pos[1];
@@ -106,6 +130,7 @@ export class PropHolder implements Controller {
   }
 
   dispose(): void {
+    this.offBus();
     this.releaseHeld();
   }
 

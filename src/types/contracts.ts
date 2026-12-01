@@ -17,6 +17,7 @@ export type GameEvents = {
   'prop:released':   { id: string };
   'prop:impact':     { id: string; strength: number };
   'level:completed': { levelId: string };
+  'player:died':     { levelId: string };
 };
 export interface IEventBus<E extends Record<string, unknown> = GameEvents> {
   on<K extends keyof E>(type: K, fn: (data: E[K]) => void): () => void;
@@ -139,6 +140,7 @@ export interface PortalState {
 export interface IPortalSystem {
   place(color: PortalColor, hit: RayHit, viewDir: Vec3): boolean;
   remove(color: PortalColor): void;
+  clear(): void;
   get(color: PortalColor): PortalState | null;
   isLinked(): boolean;
   track(e: Entity): void; untrack(e: Entity): void;
@@ -148,14 +150,17 @@ export interface IPortalSystem {
 }
 
 // ---------- Niveles ----------
-export interface BoxDef { id?: string; position: Vec3; size: Vec3; portalable: boolean; color?: string }
+export interface BoxDef { id?: string; position: Vec3; size: Vec3; portalable: boolean; color?: string; surface?: 'panel' | 'ceiling' }
 export interface CubeDef   { type: 'cube';   id: string; position: Vec3 }
 export interface ButtonDef { type: 'button'; id: string; position: Vec3 }
 export interface DoorDef   { type: 'door';   id: string; position: Vec3; size: Vec3; opensOn: string[]; mode?: 'all' | 'any' }
 export interface ExitDef   { type: 'exit';   id: string; position: Vec3; size: Vec3 }
-export type EntityDef = CubeDef | ButtonDef | DoorDef | ExitDef;
+export interface WaterDef  { type: 'water';  id: string; position: Vec3; size: Vec3 }
+export type EntityDef = CubeDef | ButtonDef | DoorDef | ExitDef | WaterDef;
 export interface LevelData {
   id: string; name: string;
+  /** Altura Y por debajo de la cual el jugador muere (caída al vacío/agua). */
+  killY?: number;
   spawn: { position: Vec3; yaw: number };
   geometry: BoxDef[];
   entities: EntityDef[];

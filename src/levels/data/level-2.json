@@ -1,0 +1,21 @@
+{
+  "id": "level-2",
+  "name": "02 — Cubo y botón",
+  "spawn": { "position": [-5, 0, 6], "yaw": 0 },
+  "geometry": [
+    { "id": "floor", "position": [0, -0.5, 0], "size": [16, 1, 18], "portalable": false },
+    { "id": "wall-back", "position": [0, 2.5, 9], "size": [16, 7, 0.5], "portalable": true },
+    { "id": "wall-front", "position": [0, 2.5, -9], "size": [16, 7, 0.5], "portalable": true },
+    { "id": "wall-left", "position": [-8, 2.5, 0], "size": [0.5, 7, 18], "portalable": true },
+    { "id": "wall-right", "position": [8, 2.5, 0], "size": [0.5, 7, 18], "portalable": true },
+    { "id": "gate-left", "position": [-3.125, 2.5, -4], "size": [9.25, 7, 0.5], "portalable": true },
+    { "id": "gate-right", "position": [6.125, 2.5, -4], "size": [3.75, 7, 0.5], "portalable": true },
+    { "id": "ceiling", "position": [0, 6, 0], "size": [16, 0.5, 18], "portalable": false, "surface": "ceiling" }
+  ],
+  "entities": [
+    { "type": "cube", "id": "cube-1", "position": [-4, 1, 2] },
+    { "type": "button", "id": "button-1", "position": [-4, 0.05, -2] },
+    { "type": "door", "id": "door-1", "position": [3, 1.75, -4], "size": [2.5, 3.5, 0.5], "opensOn": ["button-1"], "mode": "any" },
+    { "type": "exit", "id": "exit", "position": [5, 0.6, -7], "size": [1.5, 1.6, 1.5] }
+  ]
+}

@@ -191,6 +191,26 @@ describe('PropHolder (T30)', () => {
     expect(released).toEqual(['cubo-1']);
   });
 
+  it('al cruzar un portal NO suelta el cubo: lo resincroniza delante de la cámara', () => {
+    frame('interact');
+    for (let i = 0; i < 30; i++) frame();
+    expect(cube.held).toBe(true);
+
+    const released: string[] = [];
+    bus.on('prop:released', (d) => released.push(d.id));
+
+    // Simula el cruce: el cubo salta lejos (como tras teletransporte) y se
+    // emite portal:crossed para el jugador en el mismo frame.
+    pw.setPose(cube.body!, [20, 1.6, -20]);
+    bus.emit('portal:crossed', { entityId: 'player', entering: 'blue' });
+    frame();
+
+    expect(cube.held).toBe(true); // no se soltó
+    expect(released).toEqual([]);
+    // El cubo quedó recolocado cerca del punto de sujeción, no a 20m.
+    expect(distToEye()).toBeLessThan(HOLD_DISTANCE + 0.3);
+  });
+
   it('girando la mirada el cubo se mueve al nuevo objetivo (sigue a lookDirection)', () => {
     frame('interact');
     for (let i = 0; i < 30; i++) frame();

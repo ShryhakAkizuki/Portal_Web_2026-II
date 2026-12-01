@@ -63,7 +63,7 @@ function uniqueId(v: unknown, path: string, seen: Map<string, string>, label: st
 }
 
 
-const ENTITY_TYPES = ['cube', 'button', 'door', 'exit'] as const;
+const ENTITY_TYPES = ['cube', 'button', 'door', 'exit', 'water'] as const;
 const DOOR_MODES = ['all', 'any'] as const;
 
 export function validateLevel(data: unknown): LevelData {
@@ -71,6 +71,10 @@ export function validateLevel(data: unknown): LevelData {
 
   requireString(root.id, 'id');
   requireString(root.name, 'name');
+
+  if (root.killY !== undefined) {
+    requireNumber(root.killY, 'killY');
+  }
 
   const spawn = requireObject(root.spawn, 'spawn');
   vec3(spawn.position, 'spawn.position');
@@ -111,6 +115,8 @@ export function validateLevel(data: unknown): LevelData {
       buttons.add(eid);
     } else if (type === 'exit') {
       exitCount += 1;
+      vec3(ent.size, `${path}.size`, true);
+    } else if (type === 'water') {
       vec3(ent.size, `${path}.size`, true);
     } else if (type === 'door') {
       vec3(ent.size, `${path}.size`, true);
