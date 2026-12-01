@@ -4,6 +4,15 @@ Recreación **académica** de la mecánica de "portales" en 3D, jugable en el
 navegador (Three.js + Rapier + Vite + TypeScript). Proyecto del curso de
 Cómputo Visual (2026-II).
 
+## Equipo
+
+| Integrante | GitHub |
+|---|---|
+| Oscar Leonardo Riveros Perez | [ShryhakAkizuki](https://github.com/ShryhakAkizuki) |
+| Camilo Ferney Londoño Moreno | [CamiloLM](https://github.com/CamiloLM) |
+| Omar Nicolas Guerrero Guerrero | [camisabo](https://github.com/camisabo) |
+| Oscar Ivan Ulises Gutiérrez Palacios | [10scar](https://github.com/10scar) |
+
 ## Cómo ejecutar
 
 Requisitos: Node.js 20.19+ (o 22.12+).
@@ -36,6 +45,14 @@ Configuración manual (una sola vez, desde el panel de GitHub):
 
 Repositorio público: solo se usan assets **propios o CC0**. Ningún material de
 Valve ni de otros terceros.
+
+Créditos de audio (todos CC0):
+
+- Pasos, impactos del cubo, láser y zumbido del cubo — [Kenney](https://kenney.nl) (CC0).
+- Apertura/cierre de puerta — [saangosu](https://freesound.org/people/saangosu/) en Freesound (CC0).
+
+Las texturas de los niveles y los modelos del jugador y la pistola son
+procedurales (generados por código), sin dependencias externas.
 
 ## Licencia
 
