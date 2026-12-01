@@ -72,6 +72,7 @@ class FakePortals implements IPortalSystem {
     return true;
   }
   remove(_color: PortalColor): void {}
+  clear(): void {}
   get(_color: PortalColor): PortalState | null {
     return null;
   }
