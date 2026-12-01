@@ -1,13 +1,16 @@
 # Arquitectura
 
 **Objetivo.** Explica cómo está organizado `Portal_Web_2026-II`: stack
-tecnológico real, capas, grafo de dependencias entre carpetas,
-responsabilidades por capa, patrones de diseño y el estado actual de las fases
-de implementación. Es la entrada a la documentación técnica de referencia.
+tecnológico real, capas, grafo de dependencias entre carpetas, mapa de
+módulos, contratos de interfaces y su *por qué*, configuración centralizada,
+jerarquía de clases, núcleo transversal, API pública de las clases, decisiones
+de diseño (ADR) y el estado actual de las fases. Es la entrada a la
+documentación técnica de referencia.
 
 Relacionado: [despliegue.md](despliegue.md) (CI/CD y GitHub Pages),
 [guia-desarrollo.md](guia-desarrollo.md) (flujo de trabajo),
-[portales.md](portales.md) (el módulo de portales).
+[portales.md](portales.md) (el módulo de portales), [glossario.md](glossario.md)
+(términos).
 
 ---
 
@@ -179,6 +182,200 @@ de entidad nuevo solo se toca
 
 ---
 
+## Mapa de módulos
+
+Tabla módulo ↔ archivos ↔ interfaces públicas (en [`src/types/contracts.ts`](../src/types/contracts.ts)):
+
+| Módulo | Archivo(s) | Interfaz pública | Rol |
+|---|---|---|---|
+| Game loop | [`src/core/Game.ts`](../src/core/Game.ts) | [`IGame`](../src/types/contracts.ts:37) | Paso fijo 60 Hz con acumulador; `alpha` para interpolación |
+| Escenas | [`src/core/SceneManager.ts`](../src/core/SceneManager.ts) | [`ISceneManager`](../src/types/contracts.ts:31), [`Scene`](../src/types/contracts.ts:30) | Cambio de escena asíncrono con token de cancelación |
+| Bus de eventos | [`src/core/EventBus.ts`](../src/core/EventBus.ts) | [`IEventBus`](../src/types/contracts.ts:21), [`GameEvents`](../src/types/contracts.ts:9) | Pub/sub tipado |
+| Assets | [`src/core/AssetLoader.ts`](../src/core/AssetLoader.ts) | [`IAssetLoader`](../src/types/contracts.ts:44) | Texturas/modelos con manifiesto y caché (sin uso hoy) |
+| Entrada | [`src/systems/InputManager.ts`](../src/systems/InputManager.ts) | [`IInput`](../src/types/contracts.ts:54), [`Action`](../src/types/contracts.ts:53) | Teclado/ratón, Pointer Lock |
+| Física | [`src/systems/PhysicsWorld.ts`](../src/systems/PhysicsWorld.ts) | [`IPhysicsWorld`](../src/types/contracts.ts:79) | Fachada de Rapier + controlador de personaje kinemático |
+| Render | [`src/systems/Renderer.ts`](../src/systems/Renderer.ts) | [`IRenderer`](../src/types/contracts.ts:99) | Fachada de Three.js (escena, cámara, render targets) |
+| Portales | [`src/systems/PortalSystem.ts`](../src/systems/PortalSystem.ts) | [`IPortalSystem`](../src/types/contracts.ts:139) | Colocación, cruce, vista, huecos, clones |
+| Audio | [`src/systems/AudioSystem.ts`](../src/systems/AudioSystem.ts) | — (interno; escucha el bus) | Web Audio: pasos, gun, puerta, sostenimiento, impactos |
+| Jugador | [`src/gameplay/Player.ts`](../src/gameplay/Player.ts) | [`IPlayer`](../src/types/contracts.ts:124) | Personaje kinemático en primera persona |
+| Prop | [`src/gameplay/Prop.ts`](../src/gameplay/Prop.ts) | [`IProp`](../src/types/contracts.ts:132) | Cubo agarrable con detección de impacto |
+| Botón | [`src/gameplay/Button.ts`](../src/gameplay/Button.ts) | — | Sensor de presión → `button:pressed/released` |
+| Puerta | [`src/gameplay/Door.ts`](../src/gameplay/Door.ts) | — | Lógica `all`/`any` sobre botones → `door:changed` |
+| Salida | [`src/gameplay/ExitZone.ts`](../src/gameplay/ExitZone.ts) | — | Sensor → `level:completed` |
+| Geometría estática | [`src/gameplay/StaticBox.ts`](../src/gameplay/StaticBox.ts) | — | Caja fija con `portalable`/`surfaceId` |
+| Portal gun | [`src/gameplay/PortalGun.ts`](../src/gameplay/PortalGun.ts) | [`Controller`](../src/types/contracts.ts:164) | Disparo por ray; viewmodel |
+| Agarre de props | [`src/gameplay/PropHolder.ts`](../src/gameplay/PropHolder.ts) | [`Controller`](../src/types/contracts.ts:164) | Agarrar/sostener/soltar |
+| Pasos | [`src/gameplay/FootstepController.ts`](../src/gameplay/FootstepController.ts) | [`Controller`](../src/types/contracts.ts:164) | Sonido de pisada/salto/terrizaje |
+| Nivel | [`src/levels/Level.ts`](../src/levels/Level.ts) | [`ILevel`](../src/types/contracts.ts:165) (+`Scene`) | El nivel como escena; carga y ciclo de vida |
+| Validación | [`src/levels/levelSchema.ts`](../src/levels/levelSchema.ts) | — | `validateLevel` sobre el JSON |
+| Fábrica | [`src/levels/entityFactory.ts`](../src/levels/entityFactory.ts) + [`registerAll.ts`](../src/levels/registerAll.ts) | [`EntityBuilder`](../src/types/contracts.ts:173) | Registro de builders por `type` |
+
+---
+
+## Contratos y dependencia inyectada
+
+Todo el proyecto se programa contra las interfaces de
+[`src/types/contracts.ts`](../src/types/contracts.ts). El *por qué*:
+
+- **Inyección de dependencias por constructor**: `gameplay` no importa
+  `systems` en ningún punto — recibe `IPhysicsWorld`, `IRenderer`,
+  `IEventBus` e `IInput` ya instanciadas. El único lugar que conoce todas las
+  clases concretas es [`src/main.ts`](../src/main.ts) (raíz de composición).
+- **Testeabilidad**: los tests inyectan fakes (p. ej.
+  [`tests/utils/portalTestFakes.ts`](../tests/utils/portalTestFakes.ts)) y la
+  matemática pura (`src/math/`) se prueba sin three.js ni Rapier.
+- **Encapsulamiento de Three.js/Rapier**: sus tipos solo aparecen en
+  `types/contracts.ts` y en las fachadas `PhysicsWorld`/`Renderer`. Cambiar de
+  librería toca un solo módulo.
+- **El build es el guardián**: `npm run build` ejecuta `tsc --noEmit` antes de
+  compilar; romper un contrato es romper el build.
+
+Nota: [`types/contracts.ts`](../src/types/contracts.ts) es el único archivo que
+importa Rapier y three.js *como tipos* de la API pública; el resto del proyecto
+solo importa tipos planos (`Vec3`, `Quat`, payloads de eventos, `Entity`, …).
+
+---
+
+## Configuración centralizada
+
+[`src/config.ts`](../src/config.ts) es la única fuente de parámetros de
+ajuste. Grupos:
+
+- **Tiempo**: `FIXED_STEP = 1/60` (60 Hz) y `MAX_FRAME_TIME = 0.25` s (anti
+  *spiral of death* del acumulador).
+- **Portales**: `PORTAL_WIDTH/PORTAL_HEIGHT` (1×2 m), `PORTAL_OFFSET = 0.01`
+  (desplazamiento del plano lógico; constante acoplada en 3 lugares — ver
+  "Puntos frágiles"), `PORTAL_RECURSION = 2` (recursión de la vista),
+  `PORTAL_ZONE_DEPTH`.
+- **Jugador**: `PLAYER` (radio 0.3, semialtura 0.6, offset de ojo 0.7,
+  velocidades, gravedad, sensibilidad de mirada, `maxPitch`).
+- **Agarre**: `INTERACT_RANGE = 2.5` m (raycast de interacción),
+  `HOLD_DISTANCE = 1.5` m (punto de sostenimiento delante de la cámara).
+- **Capas de render** (three.js Layers): `LAYER_DEFAULT = 0` (escena, todas las
+  cámaras), `LAYER_VIEWMODEL = 1` (pistola: solo la cámara principal la ve) y
+  `LAYER_AVATAR = 2` (cuerpo del jugador: solo las cámaras de portal lo ven,
+  para verte a ti mismo al mirar por un portal).
+- **Viewmodel de la gun**: `PORTAL_GUN_*` (offset, retroceso, paleta).
+- **Audio**: rutas CC0 (`AUDIO`), volúmenes (`AUDIO_GAIN*`), pitches, cadencia
+  de pasos (`FOOTSTEP_INTERVAL`) y umbral de aterrizaje.
+- **Grupos de colisión**: `GROUPS = { WORLD: 0x0001, PLAYER: 0x0002,
+  PROP: 0x0004, SENSOR: 0x0008 }` y `ALL_GROUPS = 0xffff`.
+
+**Por qué `ALL_GROUPS = 0xffff`:** los filtros de colisión se construyen con
+[`interactionGroups(membership, filter)`](../src/config.ts:128), que empaqueta
+el *membership* en los 16 bits altos y el *filter* en los 16 bajos (formato de
+`CollisionGroups` de Rapier). Cada cuerpo usa su `kind` como membership y
+`ALL_GROUPS` como filter, es decir **todo colisiona con todo** por defecto;
+las exclusiones (p. ej. que los raycasts no vean sensores) se aplican con el
+flag de consulta `EXCLUDE_SENSORS`, no con los grupos. Los cuerpos de
+`kind: 'door'` se asignan al grupo `WORLD`
+([`defaultGroupForKind`](../src/systems/PhysicsWorld.ts:14)).
+
+---
+
+## Jerarquía de clases de entidades
+
+```mermaid
+classDiagram
+    class Entity {
+        <<interface>>
+        +string id
+        +string kind
+        +bool canCross
+        +captureState()
+        +preStep(dt)
+        +update(dt)
+        +syncMesh(alpha)
+        +resetInterpolation()
+        +onTeleport(T)
+        +dispose()
+    }
+    class BaseEntity {
+        <<abstract>>
+        +body
+        +mesh
+        -captureState()
+        -syncMesh(alpha)
+        -resetInterpolation()
+        -dispose()
+    }
+    class Player {
+        +number yaw
+        +number pitch
+        +Vec3 velocity
+        +bool grounded
+        +Vec3 eyePosition
+        +preStep(dt)
+        +syncMesh(alpha)
+        +onTeleport(T)
+        +look(dx, dy)
+        +lookDirection()
+    }
+    class Prop {
+        +bool held
+        +update(dt)
+        +grab(by)
+        +release()
+        +onTeleport()
+    }
+    class Mechanism {
+        <<abstract>>
+        +activate()*
+        +deactivate()*
+    }
+    class Button {
+        +bool pressed
+        +update(dt)
+    }
+    class Door {
+        +bool open
+        +preStep(dt)
+    }
+    class ExitZone {
+        +bool completed
+        +update(dt)
+    }
+    class StaticBox
+    class Controller {
+        <<interface>>
+        +update(dt)
+        +dispose()
+    }
+    class PortalGun
+    class PropHolder
+    class FootstepController
+
+    Entity <|.. BaseEntity
+    BaseEntity <|-- Player
+    BaseEntity <|-- Prop
+    BaseEntity <|-- Mechanism
+    Mechanism <|-- Button
+    Mechanism <|-- Door
+    BaseEntity <|-- ExitZone
+    BaseEntity <|-- StaticBox
+    Controller <|.. PortalGun
+    Controller <|.. PropHolder
+    Controller <|.. FootstepController
+```
+
+- **Entidades** (`Entity`/`BaseEntity`): un cuerpo de física + una malla
+  interpolada. [`BaseEntity`](../src/gameplay/Entity.ts:18) concentra el ciclo
+  de interpolación (`captureState` → `syncMesh(alpha)`, `resetInterpolation`)
+  y la limpieza (`dispose` de cuerpo, malla, geometrías y materiales).
+- **Mecanismos** (`Mechanism`): subclase abstracta que añade el bus y los
+  métodos `activate`/`deactivate`; `Button` y `Door` solo emiten/escuchan
+  eventos (ADR-006).
+- **`canCross`**: `Player` y `Prop` la exponen en `true`; `Level.add` la usa
+  para llamar a `portals.track` automáticamente.
+- **Controllers** (`Controller`): cosas que corren por frame sin ser entidad
+  (gun, holder, pasos); se añaden con `Level.addController` y se destruyen
+  antes que las entidades (`Level.dispose`).
+- Los eventos que emiten (en paréntesis del diagrama conceptual): `Button` →
+  `button:pressed/released`; `Door` → `door:changed`; `ExitZone` →
+  `level:completed`; `Prop` → `prop:grabbed/released/impact`.
+
+---
+
 ## Responsabilidades por capa
 
 - **Núcleo** (`src/core/`)
@@ -261,6 +458,21 @@ instancia todo **en este orden**:
 8. `Level` con los datos de [src/levels/data/test-room.json](../src/levels/data/test-room.json) → `await scenes.change(level)`.
 9. Controllers del jugador: `PortalGun`, `FootstepController`, `PropHolder`.
 10. `Game` con los callbacks `update`/`render` → `game.start()`.
+
+```mermaid
+graph TD
+    A[Renderer] --> B[PhysicsWorld]
+    B --> C[InputManager]
+    C --> D[EventBus + SceneManager]
+    D --> E[registerAll]
+    E --> F[PortalSystem]
+    F --> G[AudioSystem]
+    G --> H[Level + scenes.change]
+    H --> I[PortalGun]
+    I --> J[FootstepController]
+    J --> K[PropHolder]
+    K --> L[Game.start]
+```
 
 **Por qué `main` no debería crecer:** es la *raíz de composición*, no un lugar
 para comportamientos. Hoy también contiene elementos provisionales (cubo/botón/
@@ -356,3 +568,155 @@ graph LR
 
 Las fases 5 y 6 dependen de tener un nivel con paredes (fase 4) y de un jugador
 funcional (fase 3). Los props de la fase 7 dependen del cruce de la fase 6.
+
+---
+
+## Núcleo transversal
+
+### Bus de eventos tipado ([EventBus](../src/core/EventBus.ts))
+
+Pub/sus con el mapa de tipos [`GameEvents`](../src/types/contracts.ts:9).
+Detalles y la tabla completa de emisores/receptores irán en
+`bus-de-eventos.md` (documento pendiente, paso 6 de la documentación).
+
+- **Protección por listener**: `emit` envuelve cada listener en `try/catch` y
+  logs el error — un listener defectuoso no tumba al emisor ni a los demás
+  listeners.
+- **`on` devuelve *unsubscribe***: `Door` y `Level` guardan esas funciones y las
+  llaman en `dispose` (evita fugas entre niveles).
+- **Regla**: el bus es para *eventos discretos* (se apretó un botón, se cruzó un
+  portal), **no** para datos por fotograma (velocidad, posición, pose).
+
+### SceneManager con token de cancelación ([SceneManager](../src/core/SceneManager.ts))
+
+`change(next)` incrementa un *token*, llama a `exit()` de la escena actual y a
+`enter()` de la nueva (asíncrona). Si durante el `await` hay otro `change`, el
+token ya no coincide y la escena recién entrante se desecha — protección contra
+cambios concurrentes (p. ej. doble clic en "cargar nivel"). `update`/`render`
+delegan a la escena actual.
+
+### AssetLoader ([AssetLoader](../src/core/AssetLoader.ts))
+
+Manifiesto `{ textures, models }`, carga paralela con `onProgress`, caché por
+clave, `model()` que **clona** el objeto (para poder compartir una carga
+entre varias instancias sin contaminarla) y `dispose()` completo. **Nota:** hoy
+no lo usa nadie (los niveles son primitivas y el audio carga sus clips directo
+de `public/`); queda disponible pendiente de uso con modelos/texturas.
+
+### Renderer ([Renderer](../src/systems/Renderer.ts))
+
+Fachada de Three.js. Detalles que no se ven desde la API:
+
+- `localClippingEnabled = true`: necesario para el **cuerpo partido**
+  (`clippingPlanes` por material; ver [portales.md](portales.md)).
+- Color space sRGB en salida (`SRGBColorSpace`).
+- `renderTo(target, camera)`: renderiza a un `WebGLRenderTarget` (lo usan las
+  vistas de portal), guardando y restaurando el target previo.
+- `clampPixelRatio(dpr, max=2)`: limita `devicePixelRatio` a 2 (rendimiento).
+- **Capas de cámara**: la cámara principal ve la escena + el viewmodel de la
+  gun, pero **no** el avatar del jugador (primera persona). Las cámaras
+  virtuales de portal ven la escena + el avatar, pero **no** el viewmodel.
+- La cámara se añade a la escena para que los hijos del viewmodel se recorran
+  al renderizar.
+
+### Grupos de colisión y `userData.kind`
+
+- `GROUPS = { WORLD, PLAYER, PROP, SENSOR }` en
+  [`src/config.ts`](../src/config.ts); el *membership* de cada cuerpo se deriva
+  de su `kind` ([`defaultGroupForKind`](../src/systems/PhysicsWorld.ts:14));
+  el *filter* es siempre `ALL_GROUPS` (todo colisiona con todo).
+- Los **raycasts** y `queryOverlaps` usan `EXCLUDE_SENSORS`: los sensores
+  (botón, exit) no bloquean rayos ni aparecen en raycasts — pero sí en
+  `queryOverlaps` (eso es como el botón detecta el cubo).
+- Los `userData` (`entityId`, `kind`, `portalable`, `surfaceId`) viajan con el
+  cuerpo y llegan al hit del raycast ([`RayHit`](../src/types/contracts.ts:78));
+  es el mecanismo por el que el gameplay identifica *qué* tocó un rayo
+  (ADR-006).
+- **Un solo `KinematicCharacterController`** por `PhysicsWorld` (lo usa el
+  jugador). Limitación de la fachada: no hay soporte para múltiples jugadores.
+
+---
+
+## API pública de las clases principales
+
+Constructor + métodos (no línea a línea; la referencia definitiva es
+[`src/types/contracts.ts`](../src/types/contracts.ts)):
+
+| Clase | Constructor | API notable |
+|---|---|---|
+| [`Game`](../src/core/Game.ts:15) | `new Game({ update, render }, opts?)` | `advance(frameTime)` → `{ steps, alpha }`; `paused`; `start()`; `stop()` |
+| [`SceneManager`](../src/core/SceneManager.ts:3) | `new SceneManager()` | `change(next)` (async); `current`; `update(dt)`; `render(alpha)` |
+| [`EventBus`](../src/core/EventBus.ts:3) | `new EventBus()` | `on` → *unsubscribe*; `off`; `emit`; `listenerCount`; `clear` |
+| [`AssetLoader`](../src/core/AssetLoader.ts:16) | `new AssetLoader(loaders?)` | `load(manifest, onProgress?)`; `texture(key)`; `model(key)` (clona); `has(key)`; `dispose()` |
+| [`Renderer`](../src/systems/Renderer.ts:18) | `new Renderer(canvas)` | `scene`; `camera`; `resize(w, h)`; `render()`; `renderTo(target, cam)`; `dispose()` |
+| [`PhysicsWorld`](../src/systems/PhysicsWorld.ts:29) | `await PhysicsWorld.create()` | `step`; `createBody(desc)`; `removeBody`; `raycast` (`excludeBody?`); `moveCharacter`; `moveKinematic`; `get/setPose`; `get/setVelocity`; `setGravityScale`; `getBoxBounds`; `queryOverlaps`; `setBodyEnabled`; `isDynamic` |
+| [`InputManager`](../src/systems/InputManager.ts:32) | `new InputManager({ target, canvas, doc })` | `isDown`; `wasPressed`; `getMoveAxis`; `consumeLook`; `isLocked`; `lockPointer`; `endStep`; `dispose` |
+| [`PortalSystem`](../src/systems/PortalSystem.ts:54) | `new PortalSystem({ physics, bus, renderer })` | `place(color, hit, viewDir)`; `remove`; `get`; `isLinked`; `track/untrack`; `update(dt)`; `renderViews(renderer, camera)`; `dispose()` |
+| [`BaseEntity`](../src/gameplay/Entity.ts:18) | `constructor(id, kind, { physics, renderer })` | `captureState`; `syncMesh(alpha)`; `resetInterpolation`; `update(dt)`; `dispose` |
+| [`Player`](../src/gameplay/Player.ts:17) | `new Player({ physics, renderer, input }, feetPos, yaw?)` | `preStep(dt)`; `syncMesh(alpha)`; `onTeleport(T)`; `yaw/pitch`; `velocity`; `grounded`; `eyePosition`; `look`; `lookDirection` |
+| [`Prop`](../src/gameplay/Prop.ts:8) | `new Prop({ physics, renderer }, bus, id, position)` | `grab(by)`; `release()`; `held`; `onTeleport()` (silencia impacto) |
+| [`Button`](../src/gameplay/Button.ts:13) | `new Button({ physics, renderer, bus }, def)` | `update(dt)` (overlaps); `activate/deactivate`; `pressed` |
+| [`Door`](../src/gameplay/Door.ts:7) | `new Door(def, { physics, renderer, bus })` | `preStep(dt)` (animación); escucha `button:*`; emite `door:changed` |
+| [`ExitZone`](../src/gameplay/ExitZone.ts:6) | `new ExitZone(def, { physics, renderer, bus }, levelId)` | `update(dt)`; `completed` |
+| [`StaticBox`](../src/gameplay/StaticBox.ts:5) | `new StaticBox(id, def, { physics, renderer })` | — (caja fija con `portalable`/`surfaceId`) |
+| [`PortalGun`](../src/gameplay/PortalGun.ts:24) | `new PortalGun({ physics, input, portals, player, renderer, bus? })` | `update(dt)`; `fire(color)`; `dispose()` |
+| [`PropHolder`](../src/gameplay/PropHolder.ts:25) | `new PropHolder({ physics, input, player, bus, getEntity })` | `update(dt)`; `canGrab`; `dispose()` |
+| [`FootstepController`](../src/gameplay/FootstepController.ts:24) | `new FootstepController({ player, audio })` | `update(dt)` |
+| [`Level`](../src/levels/Level.ts:13) | `new Level({ physics, renderer, bus, input, portals? }, data)` | `enter/exit` (Scene); `load(data)`; `add/remove`; `addController`; `getEntity(id)`; `dispose()` |
+
+---
+
+## Decisiones de diseño (ADR)
+
+Las decisiones de diseño se registran en la carpeta `docs/adr/` (un archivo por
+decisión; pendiente de creación en el paso 7 de la documentación). Resumen:
+
+| ADR | Decisión | Alternativas descartadas |
+|---|---|---|
+| ADR-001 | TypeScript estricto + Vite (cambia el "sin TS" del plan original). | JS plano. |
+| ADR-002 | Rapier `rapier3d-compat` (WASM embebido, 1 hilo). | cannon-es; rapier multihilo (imposible sin COOP/COEP en GitHub Pages). |
+| ADR-003 | Niveles como JSON propio validado, sin glTF todavía. | TrenchBroom, Blender→glTF. |
+| ADR-004 | Paso fijo 60 Hz + interpolación en vez de paso variable. | Paso variable (el cruce de portales se vuelve inestable). |
+| ADR-005 | Portales: huecos por reconstrucción de colliders + clones con clipping planes + render targets ping-pong con near oblicuo. | Teletransporte instantáneo sin vista; render por framebuffer completo; colisión "a mano" sin colliders reales. |
+| ADR-006 | Eventos tipados para mecanismos; `userData.kind` para consultas de física. | Referencias directas entre entidades. |
+| ADR-007 | Contratos en `src/types/contracts.ts` + inyección de dependencias por constructor. | Singletons, imports circulares entre capas. |
+
+---
+
+## Puntos frágiles e invariantes
+
+Reglas que, si se rompen, el sistema se corrompe silenciosamente (candidatas a
+la sección "Puntos frágiles" de cada documento del módulo):
+
+1. `PortalClones.update()` debe ejecutarse **tras** `syncMesh` (usa
+   `matrixWorld` interpolado) y **antes** de las pasadas de vistas
+   ([`Level.render()`](../src/levels/Level.ts:93)).
+2. `Entity.captureState()` debe ejecutarse **antes** de `physics.step` de cada
+   paso fijo; si falta, la interpolación usa estado duplicado
+   ([`Level.update()`](../src/levels/Level.ts:82)).
+3. Tras cualquier teletransporte hay que llamar `resetInterpolation()` (y
+   `Player.onTeleport`), o la malla se "estira" entre ambos portales.
+4. Los colliders de las piezas de `HostWalls` deben conservar `portalable` y
+   `surfaceId` de la pared original, o no se podrán colocar portales sobre los
+   restos de la pared.
+5. `EventBus.on` devuelve *unsubscribe*; `Door` y `Level` lo usan en `dispose` —
+   cualquier listener nuevo debe seguir ese patrón (evita fugas entre niveles).
+6. El raycast de la portal gun y de interacción **excluye** el cuerpo del
+   jugador (`excludeBody`), y el raycast de física **excluye sensores**
+   (`EXCLUDE_SENSORS`); cambiar eso rompe colocar portales "desde dentro" o
+   apretar botones.
+7. `PORTAL_OFFSET` desplaza el plano lógico del portal respecto a la
+   superficie; `clipFrame` y `overlapsOtherPortal` lo compensan — es una
+   constante acoplada en 3 lugares
+   ([`config.ts`](../src/config.ts:5), [`HostWalls`](../src/systems/HostWalls.ts),
+   [`portalViews`](../src/systems/portalViews.ts)).
+8. Solo hay **un** `KinematicCharacterController` por `PhysicsWorld` (lo usa el
+   jugador); si se añaden múltiples jugadores, la fachada debe documentar la
+   limitación.
+9. El build corre `tsc --noEmit` primero: los contratos de
+   [`types/contracts.ts`](../src/types/contracts.ts) son la API pública de cada
+   módulo; romperlos es romper el build.
+10. El nivel actual (`test-room`) no usa `cube`/`button`/`door` en el JSON:
+    existen solo los creados a mano en `main.ts` — el flujo completo de
+    "nivel como datos" aún no se ejerce para esos tipos
+    (ver [guia-desarrollo.md](guia-desarrollo.md)).
