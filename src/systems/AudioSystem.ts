@@ -1,9 +1,10 @@
 import {
   AUDIO,
   AUDIO_GAIN,
-  AUDIO_GAIN_AMBIENT,
+  AUDIO_GAIN_LEVEL_MUSIC,
   AUDIO_GAIN_DEATH,
   AUDIO_GAIN_MENU_MUSIC,
+  AUDIO_GAIN_UI_CLICK,
   AUDIO_GAIN_DOOR,
   AUDIO_GAIN_IMPACT,
   AUDIO_GAIN_PORTAL,
@@ -40,8 +41,8 @@ export class AudioSystem {
   private holdSource: AudioBufferSourceNode | null = null;
   private holdGain: GainNode | null = null;
 
-  // Bucle de ambiente de fondo y música del menú.
-  private ambientSource: AudioBufferSourceNode | null = null;
+  // Música de fondo de los niveles y del menú (bucles).
+  private levelMusicSource: AudioBufferSourceNode | null = null;
   private menuSource: AudioBufferSourceNode | null = null;
 
   constructor(private readonly bus: IEventBus) {
@@ -64,8 +65,9 @@ export class AudioSystem {
       AUDIO.portalCross,
       AUDIO.victory,
       AUDIO.death,
-      AUDIO.ambient,
+      AUDIO.levelMusic,
       AUDIO.menuMusic,
+      AUDIO.uiClick,
     ];
     await Promise.all(urls.map((url) => this.acquire(url)));
     this.ready = true;
@@ -153,29 +155,37 @@ export class AudioSystem {
     this.playOneShot(AUDIO.death, AUDIO_GAIN_DEATH);
   }
 
-  /** Arranca el dron de ambiente en bucle (idempotente). */
-  startAmbient(): void {
-    const buffer = this.buffers.get(AUDIO.ambient);
-    if (!this.ready || buffer === undefined || this.ambientSource !== null) {
+  /** Clic de un botón de la UI. */
+  playUiClick(): void {
+    this.playOneShot(AUDIO.uiClick, AUDIO_GAIN_UI_CLICK);
+  }
+
+  /** Arranca la música ambiental de los niveles en bucle (idempotente). */
+  startLevelMusic(): void {
+    const buffer = this.buffers.get(AUDIO.levelMusic);
+    if (!this.ready || buffer === undefined || this.levelMusicSource !== null) {
       return;
+    }
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume();
     }
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
     src.loop = true;
     const g = this.ctx.createGain();
-    g.gain.value = AUDIO_GAIN_AMBIENT;
+    g.gain.value = AUDIO_GAIN_LEVEL_MUSIC;
     src.connect(g).connect(this.master);
     src.start();
-    this.ambientSource = src;
+    this.levelMusicSource = src;
   }
 
-  /** Detiene el dron de ambiente. */
-  stopAmbient(): void {
-    if (this.ambientSource === null) {
+  /** Detiene la música de los niveles. */
+  stopLevelMusic(): void {
+    if (this.levelMusicSource === null) {
       return;
     }
-    this.ambientSource.stop();
-    this.ambientSource = null;
+    this.levelMusicSource.stop();
+    this.levelMusicSource = null;
   }
 
   /** Arranca la música del menú en bucle (idempotente). */
@@ -251,7 +261,7 @@ export class AudioSystem {
     }
     this.offBus.length = 0;
     this.stopHold();
-    this.stopAmbient();
+    this.stopLevelMusic();
     this.stopMenuMusic();
     void this.ctx.close();
   }
