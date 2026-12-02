@@ -4,6 +4,7 @@ import level1 from '../../src/levels/data/level-1.json';
 import level2 from '../../src/levels/data/level-2.json';
 import level3 from '../../src/levels/data/level-3.json';
 import level4 from '../../src/levels/data/level-4.json';
+import level5 from '../../src/levels/data/level-5.json';
 import type { DoorDef, EntityDef, LevelData } from '../../src/types/contracts';
 
 const LEVELS: Array<{ name: string; data: unknown }> = [
@@ -11,6 +12,7 @@ const LEVELS: Array<{ name: string; data: unknown }> = [
   { name: 'level-2', data: level2 },
   { name: 'level-3', data: level3 },
   { name: 'level-4', data: level4 },
+  { name: 'level-5', data: level5 },
 ];
 
 describe('Niveles de la campaña', () => {

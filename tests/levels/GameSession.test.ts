@@ -49,6 +49,15 @@ class SpyRouter implements Router {
   showVictory(): void {
     this.calls.push('victory');
   }
+  showDeath(): void {
+    this.calls.push('death');
+  }
+  showLevelSelect(): void {
+    this.calls.push('levels');
+  }
+  showSettings(): void {
+    this.calls.push('settings');
+  }
 }
 
 const mkLevel = (id: string): LevelData => ({
@@ -116,14 +125,22 @@ describe('GameSession (encadenamiento de niveles)', () => {
     expect(() => mkSession([])).toThrow();
   });
 
-  it('player:died recarga el nivel actual sin avanzar', async () => {
+  it('player:died pide la pantalla de muerte al router (no avanza de nivel)', async () => {
     const s = mkSession([mkLevel('a'), mkLevel('b')]);
     s.enter();
     expect(s.levelIndex).toBe(0);
     bus.emit('player:died', { levelId: 'a' });
     await Promise.resolve();
-    expect(s.levelIndex).toBe(0); // sigue en el mismo nivel
-    expect(router.calls).toEqual([]);
+    expect(s.levelIndex).toBe(0);
+    expect(router.calls).toEqual(['death']);
+    s.exit();
+  });
+
+  it('restartLevel recarga el nivel actual', () => {
+    const s = mkSession([mkLevel('a'), mkLevel('b')]);
+    s.enter();
+    s.restartLevel();
+    expect(s.levelIndex).toBe(0);
     s.exit();
   });
 

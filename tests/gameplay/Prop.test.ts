@@ -72,6 +72,19 @@ describe('Prop (T27)', () => {
     expect(released).toEqual(['cubo-1']);
   });
 
+  it('respawn devuelve el cubo a su posición inicial y anula velocidad', () => {
+    const p = make([2, 3, -1]);
+    pw.setPose(p.body!, [50, -40, 50]);
+    pw.setVelocity(p.body!, [10, -20, 5]);
+    p.respawn();
+    const pose = pw.getPose(p.body!);
+    expect(pose.position[0]).toBeCloseTo(2, 5);
+    expect(pose.position[1]).toBeCloseTo(3, 5);
+    expect(pose.position[2]).toBeCloseTo(-1, 5);
+    const v = pw.getVelocity(p.body!).linear;
+    expect(Math.hypot(v[0], v[1], v[2])).toBeCloseTo(0, 5);
+  });
+
   it('dispose quita el cuerpo y la malla, libera recursos; es idempotente', () => {
     const p = make();
     const mesh = p.mesh as Mesh;
