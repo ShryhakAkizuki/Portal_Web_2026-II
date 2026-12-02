@@ -103,6 +103,13 @@ graph TD
     s5 -. "escucha" .-> n3
 ```
 
+*Fuentes: estructura real de carpetas de
+[`src/gameplay/`](../src/gameplay/), [`src/systems/`](../src/systems/),
+[`src/core/`](../src/core/), [`src/levels/`](../src/levels/),
+[`src/levels/data/`](../src/levels/data/) y [`public/`](../public/), más las
+interfaces de [`src/types/contracts.ts`](../src/types/contracts.ts); los
+`imports` reales por par de carpetas se detallan abajo.*
+
 ### Reglas que mantienen el orden
 
 1. **Dependencias hacia abajo**, nunca al revés.
@@ -159,6 +166,13 @@ graph TD
     TY -. "solo tipos" .-> LIB
     LE --> DA
 ```
+
+*Fuentes: `imports` reales de [`src/main.ts`](../src/main.ts),
+[`src/core/`](../src/core/), [`src/systems/`](../src/systems/),
+[`src/gameplay/`](../src/gameplay/), [`src/levels/`](../src/levels/),
+[`src/math/`](../src/math/), [`src/types/contracts.ts`](../src/types/contracts.ts)
+y [`src/config.ts`](../src/config.ts); los nodos `three` y
+`@dimforge/rapier3d-compat` provienen de [package.json](../package.json).*
 
 Lecturas importantes:
 
@@ -362,6 +376,20 @@ classDiagram
     Controller <|.. PropHolder
     Controller <|.. FootstepController
 ```
+
+*Fuentes: [`src/gameplay/Entity.ts`](../src/gameplay/Entity.ts)
+(`Entity`/`BaseEntity`), [`src/gameplay/Player.ts`](../src/gameplay/Player.ts),
+[`src/gameplay/Prop.ts`](../src/gameplay/Prop.ts),
+[`src/gameplay/Mechanism.ts`](../src/gameplay/Mechanism.ts) +
+[`src/gameplay/Button.ts`](../src/gameplay/Button.ts) /
+[`src/gameplay/Door.ts`](../src/gameplay/Door.ts),
+[`src/gameplay/ExitZone.ts`](../src/gameplay/ExitZone.ts),
+[`src/gameplay/StaticBox.ts`](../src/gameplay/StaticBox.ts),
+[`src/gameplay/PortalGun.ts`](../src/gameplay/PortalGun.ts),
+[`src/gameplay/PropHolder.ts`](../src/gameplay/PropHolder.ts),
+[`src/gameplay/FootstepController.ts`](../src/gameplay/FootstepController.ts);
+interfaces [`Entity`](../src/types/contracts.ts:110) y
+[`Controller`](../src/types/contracts.ts:164).*
 
 - **Entidades** (`Entity`/`BaseEntity`): un cuerpo de física + una malla
   interpolada. [`BaseEntity`](../src/gameplay/Entity.ts:18) concentra el ciclo
@@ -572,6 +600,12 @@ graph LR
     F8 --> F9[F9 Versión completa]
     F9 --> F10[F10 Calidad y cierre]
 ```
+
+*Fuentes: estado real de las fases (tabla *Estado de las fases (0–10)* de esta
+sección); cada flecha refleja la dependencia entre criterios de aceptación
+implementada (p. ej. el cruce de [`src/systems/PortalSystem.ts`](../src/systems/PortalSystem.ts)
+exige un jugador [`src/gameplay/Player.ts`](../src/gameplay/Player.ts) y
+geometría portalable de [`src/levels/Level.ts`](../src/levels/Level.ts)).*
 
 Las fases 5 y 6 dependen de tener un nivel con paredes (fase 4) y de un jugador
 funcional (fase 3). Los props de la fase 7 dependen del cruce de la fase 6.
