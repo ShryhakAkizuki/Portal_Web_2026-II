@@ -116,9 +116,15 @@ export class GameSession implements Scene {
     this.offCompleted = null;
     this.offDied?.();
     this.offDied = null;
+    // Limpiar portales ANTES de descargar (cuerpos anfitriones aún vivos), para
+    // no dejar huecos/estado residual que afecten a la siguiente partida.
+    this.deps.portals.clear();
     this.current?.exit();
     this.current = null;
     this.player = null;
+    // Reinicia banderas para que una nueva partida empiece de cero.
+    this.advancing = false;
+    this.resetting = false;
   }
 
   /** Reinicia el nivel actual desde cero (lo usa la pantalla de muerte). */

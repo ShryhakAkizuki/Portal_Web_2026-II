@@ -17,6 +17,7 @@ import { SettingsScene } from '../ui/SettingsScene';
 import { Hud } from '../ui/Hud';
 import type { Router } from '../ui/Router';
 import { loadSettings, type Settings } from './Storage';
+import { setUiClickSound } from '../ui/uiSound';
 import { runtimeSettings } from '../config';
 import type { LevelData } from '../types/contracts';
 
@@ -54,6 +55,7 @@ export class App implements Router {
 
   start(): void {
     this.applySettings(loadSettings()); // aplica ajustes guardados al arrancar
+    setUiClickSound(() => this.deps.audio.playUiClick()); // clic en botones de UI
     this.game.start();
     window.addEventListener('keydown', this.onKeyDown);
     // Salir del pointer-lock durante el juego (Esc o clic fuera) = pausar.
@@ -114,7 +116,7 @@ export class App implements Router {
       levelIndex,
     );
     void this.scenes.change(this.session);
-    this.deps.audio.startAmbient();
+    this.deps.audio.startLevelMusic();
     this.deps.input.lockPointer();
   }
 
@@ -168,7 +170,7 @@ export class App implements Router {
       this.hud.dispose();
       this.hud = null;
     }
-    this.deps.audio.stopAmbient();
+    this.deps.audio.stopLevelMusic();
     this.session = null;
     this.inGame = false;
     // Liberar el puntero al salir del juego (victoria, menú…): reaparece el
