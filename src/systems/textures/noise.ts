@@ -174,3 +174,109 @@ export function makeFbm(
     return sum / total;
   };
 }
+
+export const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+/**
+ * Distancia (en [0,1] del dominio del tile) a la JUNTA del panel, que está en el
+ * borde del tile (x=0 y x=1, y=0 e y=1). Un tile = un panel, así que al repetir
+ * la textura cada panel es cuadrado y del mismo tamaño en cualquier pared (no se
+ * estira en bandas en paredes alargadas). Envuelve para que las juntas casen.
+ */
+export function panelSeamDistance(x: number, y: number): number {
+  const fx = ((x % 1) + 1) % 1;
+  const fy = ((y % 1) + 1) % 1;
+  const dx = Math.min(fx, 1 - fx);
+  const dy = Math.min(fy, 1 - fy);
+  return Math.min(dx, dy);
+}
+
+/**
+ * Perfil de junta de panel como campo de altura [0,1]: valle (0) en la junta del
+ * borde del tile y meseta (1) hacia el interior, con rampa suave (bisel).
+ * `halfWidth` es la mitad del ancho de la junta (en unidades de tile).
+ */
+export function makeSeamHeight(halfWidth: number): (x: number, y: number) => number {
+  return (x: number, y: number): number => {
+    const d = panelSeamDistance(x, y);
+    if (d >= halfWidth) return 1;
+    return smooth(d / halfWidth);
+  };
+}
+
+/**
+ * Micro-pitting: poros de aire diminutos repartidos por toda la superficie. Usa
+ * ruido de muy alta frecuencia y un umbral, de modo que solo los picos quedan
+ * como pequeñas hondonadas. Devuelve un factor [0,1] (1 = superficie, <1 = poro).
+ * `density` ∈ [0,1] controla cuántos poros (umbral); `depth` su profundidad.
+ */
+export function makePitting(
+  seed: number,
+  density = 0.12,
+  depth = 0.5,
+): (x: number, y: number) => number {
+  // Dos octavas finas superpuestas para que los poros no formen rejilla.
+  const a = makeTileableValueNoise(48, seed + 97);
+  const b = makeTileableValueNoise(83, seed + 211);
+  const threshold = 1 - density;
+  return (x: number, y: number): number => {
+    const n = Math.max(a(x, y), b(x, y));
+    if (n <= threshold) return 1;
+    // Cuanto más supera el umbral, más hondo el poro.
+    const t = (n - threshold) / (1 - threshold);
+    return 1 - smooth(t) * depth;
+  };
+}
+
+/**
+ * Campo de altura combinado para el hormigón de pared: mottling tonal a gran
+ * escala + grano medio + micro-pitting de poros, todo rebajado por la junta del
+ * panel (en el borde del tile). Base común para el normal map y el roughness map,
+ * así relieve y brillo casan.
+ */
+export function makeWallHeight(seed: number): (x: number, y: number) => number {
+  const blotch = makeFbm(seed + 701, 3, 2); // mottling tonal a gran escala
+  const grain = makeFbm(seed, 5, 6); // grano medio-fino
+  const pit = makePitting(seed, 0.14, 0.7); // poros de aire
+  const seam = makeSeamHeight(0.03);
+  return (x: number, y: number): number => {
+    const g = blotch(x, y) * 0.35 + grain(x, y) * 0.65;
+    const surface = clamp01(g) * pit(x, y);
+    // La junta hunde la superficie hacia el borde del tile.
+    return clamp01(surface * (0.3 + 0.7 * seam(x, y)));
+  };
+}
+
+/**
+ * Mapa de datos (roughness/AO) tileable a partir de un campo escalar [0,1].
+ * Se etiqueta como lineal (no es color). Devuelve null sin DOM.
+ */
+export function makeDataMap(
+  field: (x: number, y: number) => number,
+  size = 256,
+): CanvasTexture | null {
+  const made = makeCanvas(size);
+  if (made === null) {
+    return null;
+  }
+  const { canvas, ctx } = made;
+  const img = ctx.createImageData(size, size);
+  const data = img.data;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const v = clamp01(field(x / size, y / size)) * 255;
+      const idx = (y * size + x) * 4;
+      data[idx] = v;
+      data[idx + 1] = v;
+      data[idx + 2] = v;
+      data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new CanvasTexture(canvas);
+  tex.wrapS = RepeatWrapping;
+  tex.wrapT = RepeatWrapping;
+  tex.colorSpace = LinearSRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
