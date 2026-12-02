@@ -54,7 +54,7 @@ export class StaticBox extends BaseEntity {
       color: map !== null ? 0xffffff : fallback,
       map,
       normalMap,
-      normalScale: new Vector2(isCeiling ? 0.8 : 0.6, isCeiling ? 0.8 : 0.6),
+      normalScale: new Vector2(isCeiling ? 0.8 : 1.0, isCeiling ? 0.8 : 1.0),
       roughness,
       metalness,
     });
