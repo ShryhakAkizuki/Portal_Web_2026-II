@@ -1,8 +1,19 @@
-import { UI_COLORS, UI_FONT, styleButton } from './theme';
+import {
+  UI_COLORS,
+  UI_FONT,
+  createBackgroundCanvas,
+  stylePanel,
+  styleButton,
+  styleLockedButton,
+} from './theme';
 
 export interface OverlayButton {
   label: string;
   onClick: () => void;
+  /** Botón deshabilitado (p. ej. nivel bloqueado): se ve oscuro e inactivo. */
+  locked?: boolean;
+  /** Fuerza el color de acento; por defecto alterna azul/naranja. */
+  variant?: 'blue' | 'orange';
 }
 
 export interface OverlayOptions {
@@ -49,42 +60,57 @@ export class Overlay {
       'inset:0',
       'z-index:100',
       'display:flex',
-      'flex-direction:column',
       'align-items:center',
       'justify-content:center',
-      'gap:6px',
-      'background:' + (opts.translucent ? 'rgba(10,13,18,0.72)' : UI_COLORS.bg),
+      // Base oscura; encima va el canvas de hormigón (o translúcido en pausa).
+      'background:' + (opts.translucent === true ? 'rgba(6,8,11,0.55)' : '#06080b'),
       'color:' + UI_COLORS.text,
       'font:' + UI_FONT,
       'text-align:center',
     ].join(';');
 
+    // Fondo con la textura de hormigón del juego (detrás del panel).
+    this.root.appendChild(createBackgroundCanvas(doc, opts.translucent === true));
+
+    // Placa metálica que agrupa el contenido (estética de cámara de pruebas).
+    const panel = doc.createElement('div');
+    stylePanel(panel);
+    this.root.appendChild(panel);
+
     const title = doc.createElement('h1');
     title.textContent = opts.title;
     title.style.cssText =
-      'margin:0 0 4px;font-size:42px;font-weight:800;letter-spacing:0.08em;' +
+      'margin:0 0 4px;font-size:40px;font-weight:800;letter-spacing:0.22em;text-transform:uppercase;' +
       `background:linear-gradient(90deg,${UI_COLORS.blue},${UI_COLORS.orange});` +
-      '-webkit-background-clip:text;background-clip:text;color:transparent;';
-    this.root.appendChild(title);
+      '-webkit-background-clip:text;background-clip:text;color:transparent;' +
+      'filter:drop-shadow(0 0 16px rgba(58,160,255,0.45));';
+    panel.appendChild(title);
 
     if (opts.subtitle !== undefined) {
       const sub = doc.createElement('p');
       sub.textContent = opts.subtitle;
-      sub.style.cssText = `margin:0 0 18px;color:${UI_COLORS.textDim};font-weight:400;`;
-      this.root.appendChild(sub);
+      sub.style.cssText =
+        `margin:0 0 18px;color:${UI_COLORS.textDim};font-weight:400;letter-spacing:0.14em;font-size:12px;text-transform:uppercase;`;
+      panel.appendChild(sub);
     }
 
     if (opts.body !== undefined) {
-      this.root.appendChild(opts.body);
+      panel.appendChild(opts.body);
     }
 
-    for (const b of opts.buttons ?? []) {
+    opts.buttons?.forEach((b, i) => {
       const btn = doc.createElement('button');
       btn.textContent = b.label;
-      styleButton(btn);
-      btn.addEventListener('click', b.onClick);
-      this.root.appendChild(btn);
-    }
+      if (b.locked === true) {
+        styleLockedButton(btn);
+        btn.disabled = true;
+      } else {
+        // Alterna acentos azul/naranja como los dos portales si no se fuerza.
+        styleButton(btn, b.variant ?? (i % 2 === 0 ? 'blue' : 'orange'));
+        btn.addEventListener('click', b.onClick);
+      }
+      panel.appendChild(btn);
+    });
 
     if (opts.onEscape) {
       const esc = opts.onEscape;
