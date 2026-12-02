@@ -178,9 +178,10 @@ gameplay lee para decidir:
 
 ## Mecanismo botón → puerta (diagrama E1)
 
-La comunicación entre ambos va **solo por el bus de eventos** (ADR-006): la
-puerta no conoce al botón, el botón no conoce a la puerta; solo comparten el
-`id` del botón vía `DoorDef.opensOn` (validado en [niveles.md](niveles.md)).
+La comunicación entre ambos va **solo por el bus de eventos**
+([ADR-006](adr/ADR-006-eventos.md)): la puerta no conoce al botón, el botón no
+conoce a la puerta; solo comparten el `id` del botón vía `DoorDef.opensOn`
+(validado en [niveles.md](niveles.md)).
 
 ### Botón
 

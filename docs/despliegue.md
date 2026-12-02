@@ -16,8 +16,8 @@ El sitio es **100 % cliente**: HTML, JS, WASM y assets estáticos.
 - Por eso la dependencia es **`rapier3d-compat`**: el WASM va incrustado en el
   JS (base64), lo que evita problemas de tipo MIME al servirlo desde Pages.
   Alternativas consideradas y descartadas: `cannon-es` (más simple, menos
-  precisa) y Rapier multihilo (imposible sin COOP/COEP) — ver ADR-002 en
-  `adr/`.
+  precisa) y Rapier multihilo (imposible sin COOP/COEP) — ver
+  [ADR-002](adr/ADR-002-rapier-compat.md).
 - El *base path* estático de Vite lo controla la variable de entorno
   `BASE_PATH` ([vite.config.ts](../vite.config.ts)):
   `base: process.env.BASE_PATH ?? '/'`. Un build local funciona sin ella; la CI

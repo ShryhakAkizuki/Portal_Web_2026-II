@@ -20,10 +20,10 @@ Relacionado: [despliegue.md](despliegue.md) (CI/CD y GitHub Pages),
 |---|---|---|
 | Render 3D | **Three.js** (`three` ^0.187) | Encapsulado en la fachada `Renderer`. |
 | Física | **Rapier** (`@dimforge/rapier3d-compat` ^0.21) | WASM embebido en JS, un solo hilo. La variante `compat` es exigida por las restricciones de GitHub Pages (sin cabeceras COOP/COEP) — ver [despliegue.md](despliegue.md). |
-| Lenguaje | **TypeScript estricto** | [`strict: true`](../tsconfig.json) en [tsconfig.json](../tsconfig.json); el build ejecuta `tsc --noEmit` primero. El plan inicial decía "sin TypeScript"; la decisión cambió (ADR-001 en `adr/`). |
+| Lenguaje | **TypeScript estricto** | [`strict: true`](../tsconfig.json) en [tsconfig.json](../tsconfig.json); el build ejecuta `tsc --noEmit` primero. El plan inicial decía "sin TypeScript"; la decisión cambió (ver [ADR-001](adr/ADR-001-typescript.md)). |
 | Build | **Vite** ^8 | Salida estática en `dist/`; `base` controlada por la variable de entorno `BASE_PATH` ([vite.config.ts](../vite.config.ts)). |
 | Controles FPS | **Pointer Lock API** | Nativa, sin librerías; en [src/systems/InputManager.ts](../src/systems/InputManager.ts). |
-| Niveles | **JSON propio** (`LevelData`) | Validado al cargar ([src/levels/levelSchema.ts](../src/levels/levelSchema.ts)). Sin glTF todavía (ADR-003 en `adr/`). |
+| Niveles | **JSON propio** (`LevelData`) | Validado al cargar ([src/levels/levelSchema.ts](../src/levels/levelSchema.ts)). Sin glTF todavía (ver [ADR-003](adr/ADR-003-niveles-json.md)). |
 | Audio | **Web Audio API** | [src/systems/AudioSystem.ts](../src/systems/AudioSystem.ts) con assets CC0 (Kenney). |
 | Tests | **Vitest** ^5 | `tests/` refleja `src/`: unitarios puros de matemática + integración con Rapier real (WASM) + fakes de render. |
 
@@ -369,7 +369,7 @@ classDiagram
   y la limpieza (`dispose` de cuerpo, malla, geometrías y materiales).
 - **Mecanismos** (`Mechanism`): subclase abstracta que añade el bus y los
   métodos `activate`/`deactivate`; `Button` y `Door` solo emiten/escuchan
-  eventos (ADR-006).
+  eventos (ver [ADR-006](adr/ADR-006-eventos.md)).
 - **`canCross`**: `Player` y `Prop` la exponen en `true`; `Level.add` la usa
   para llamar a `portals.track` automáticamente.
 - **Controllers** (`Controller`): cosas que corren por frame sin ser entidad
@@ -638,7 +638,7 @@ Fachada de Three.js. Detalles que no se ven desde la API:
 - Los `userData` (`entityId`, `kind`, `portalable`, `surfaceId`) viajan con el
   cuerpo y llegan al hit del raycast ([`RayHit`](../src/types/contracts.ts:78));
   es el mecanismo por el que el gameplay identifica *qué* tocó un rayo
-  (ADR-006).
+  (ver [ADR-006](adr/ADR-006-eventos.md)).
 - **Un solo `KinematicCharacterController`** por `PhysicsWorld` (lo usa el
   jugador). Limitación de la fachada: no hay soporte para múltiples jugadores.
 
@@ -675,18 +675,19 @@ Constructor + métodos (no línea a línea; la referencia definitiva es
 
 ## Decisiones de diseño (ADR)
 
-Las decisiones de diseño se registran en la carpeta `docs/adr/` (un archivo por
-decisión; pendiente de creación en el paso 7 de la documentación). Resumen:
+Las decisiones de diseño se registran en la carpeta
+[`docs/adr/`](adr/README.md) (un archivo por decisión; índice completo en
+[adr/README.md](adr/README.md)). Resumen:
 
 | ADR | Decisión | Alternativas descartadas |
 |---|---|---|
-| ADR-001 | TypeScript estricto + Vite (cambia el "sin TS" del plan original). | JS plano. |
-| ADR-002 | Rapier `rapier3d-compat` (WASM embebido, 1 hilo). | cannon-es; rapier multihilo (imposible sin COOP/COEP en GitHub Pages). |
-| ADR-003 | Niveles como JSON propio validado, sin glTF todavía. | TrenchBroom, Blender→glTF. |
-| ADR-004 | Paso fijo 60 Hz + interpolación en vez de paso variable. | Paso variable (el cruce de portales se vuelve inestable). |
-| ADR-005 | Portales: huecos por reconstrucción de colliders + clones con clipping planes + render targets ping-pong con near oblicuo. | Teletransporte instantáneo sin vista; render por framebuffer completo; colisión "a mano" sin colliders reales. |
-| ADR-006 | Eventos tipados para mecanismos; `userData.kind` para consultas de física. | Referencias directas entre entidades. |
-| ADR-007 | Contratos en `src/types/contracts.ts` + inyección de dependencias por constructor. | Singletons, imports circulares entre capas. |
+| [ADR-001](adr/ADR-001-typescript.md) | TypeScript estricto + Vite (cambia el "sin TS" del plan original). | JS plano. |
+| [ADR-002](adr/ADR-002-rapier-compat.md) | Rapier `rapier3d-compat` (WASM embebido, 1 hilo). | cannon-es; rapier multihilo (imposible sin COOP/COEP en GitHub Pages). |
+| [ADR-003](adr/ADR-003-niveles-json.md) | Niveles como JSON propio validado, sin glTF todavía. | TrenchBroom, Blender→glTF. |
+| [ADR-004](adr/ADR-004-paso-fijo.md) | Paso fijo 60 Hz + interpolación en vez de paso variable. | Paso variable (el cruce de portales se vuelve inestable). |
+| [ADR-005](adr/ADR-005-portales.md) | Portales: huecos por reconstrucción de colliders + clones con clipping planes + render targets ping-pong con near oblicuo. | Teletransporte instantáneo sin vista; render por framebuffer completo; colisión "a mano" sin colliders reales. |
+| [ADR-006](adr/ADR-006-eventos.md) | Eventos tipados para mecanismos; `userData.kind` para consultas de física. | Referencias directas entre entidades. |
+| [ADR-007](adr/ADR-007-contratos-di.md) | Contratos en `src/types/contracts.ts` + inyección de dependencias por constructor. | Singletons, imports circulares entre capas. |
 
 ---
 

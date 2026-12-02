@@ -40,9 +40,9 @@ El bucle corre a **dos frecuencias distintas** que no deben confundirse:
   `world.timestep = dt` antes de integrar.
 - La frecuencia de pantalla **no importa a la simulación**: un monitor a 144 Hz
   o a 60 Hz produce la misma secuencia de pasos de física; solo cambia cuántas
-  veces se interpola el render. Es la razón de ser del paso fijo (ADR-004 en
-  `adr/`): con paso variable el cruce de portales —que compara poses de dos
-  pasos consecutivos— se vuelve inestable.
+  veces se interpola el render. Es la razón de ser del paso fijo
+  ([ADR-004](adr/ADR-004-paso-fijo.md)): con paso variable el cruce de portales
+  —que compara poses de dos pasos consecutivos— se vuelve inestable.
 - `alpha ∈ [0, 1)` es la fracción de paso restante (`acc / FIXED_STEP`); es lo
   que permite al render mostrar un estado "entre" dos pasos de física.
 

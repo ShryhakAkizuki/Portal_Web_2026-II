@@ -7,7 +7,8 @@ fugas"), el rol de `surfaceId` en el sistema de portales y la guía "cómo
 agregar un nivel sin tocar código". Cada diagrama cita sus archivos fuente; si
 cambia el código, se actualiza su diagrama en el mismo PR.
 
-Relacionado: [arquitectura.md](arquitectura.md) (capas, contratos y ADR-003),
+Relacionado: [arquitectura.md](arquitectura.md) (capas, contratos y
+[ADR-003](adr/ADR-003-niveles-json.md)),
 [bucle-principal.md](bucle-principal.md) (qué hace `Level.update/render` por
 dentro), [portales.md](portales.md) (cómo usan `surfaceId` y `portalable`
 `HostWalls` y la colocación), [guia-desarrollo.md](guia-desarrollo.md) (estado
@@ -359,10 +360,45 @@ Garantía de "sin fugas" en `dispose()`:
    (no está diseñado para reutilizarse).
 
 La orquestación de `exit/enter` entre niveles —incluida la protección contra
-cambios concurrentes con el token de cancelación— la hace `SceneManager`
-([src/core/SceneManager.ts](../src/core/SceneManager.ts:11)); su diagrama de
-estados completo (D1 del catálogo) se documenta en `despliegue.md`
-(paso 7).
+cambios concurrentes con el token de cancelación— la hace
+[`SceneManager.change()`](../src/core/SceneManager.ts:11).
+
+### Diagrama D1 — Ciclo de vida de un nivel/escena
+
+```mermaid
+stateDiagram-v2
+    [*] --> creada : new Level(deps, data)
+    creada --> entrada : change(): exit() de la escena actual + token++
+    entrada --> activa : enter() OK y token vigente
+    entrada --> descartada : otro change() llega durante enter()
+    entrada --> fallida : enter() lanza
+    activa --> salida : change(otro) → exit()
+    salida --> [*] : dispose() completo
+    fallida --> [*]
+    descartada --> [*]
+```
+
+- **`creada → entrada`**: `SceneManager.change(this)` llama a `exit()` de la
+  escena actual (si la hay) y hace `token++` antes de `await enter()`.
+- **`entrada → activa`**: `enter()` completa `load(data)` (diagrama D2) y el
+  token sigue vigente; [`SceneManager`](../src/core/SceneManager.ts:31) fija la
+  escena como actual.
+- **`entrada → descartada`**: si durante el `await enter()` llega otro
+  `change()`, el token deja de ser vigente; `change()` llama a
+  [`next.exit()`](../src/core/SceneManager.ts:26) y resuelve **sin** activar la
+  escena: el ganador es siempre la última llamada (los niveles se construyen y
+  destruyen, no se corrompen, bajo cambios concurrentes).
+- **`entrada → fallida`**: si `enter()` lanza (validación o construcción),
+  [`SceneManager`](../src/core/SceneManager.ts:21) llama a `next.exit()` y
+  relanza: el nivel nunca queda activo "a medias".
+- **`activa → salida`**: un `change(otro)` dispara `exit()` →
+  [`dispose()`](../src/levels/Level.ts:100), que libera controllers y
+  entidades **en orden inverso** (garantía "sin fugas" arriba). Un nivel no se
+  puede re-`load`: `salida` es terminal.
+
+*Fuentes: [src/core/SceneManager.ts](../src/core/SceneManager.ts:11),
+[src/levels/Level.ts](../src/levels/Level.ts:30) (`enter`/`exit`),
+[Level.dispose()](../src/levels/Level.ts:100).*
 
 ---
 

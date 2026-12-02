@@ -58,7 +58,7 @@ Referencias principales: [`src/types/contracts.ts`](../src/types/contracts.ts),
 | **ALL_GROUPS** | `0xffff`: filtro "todos los grupos" (los 16 bits bajos del `CollisionGroups` de Rapier). |
 | **EXCLUDE_SENSORS** | Flag de consulta (`raycast`, `moveCharacter`, `queryOverlaps`): los cuerpos `sensor` no bloquean rayos ni se mueven al chocar — pero sí reportan solapamientos (así el botón detecta el cubo). |
 | **Sensor** | Collider que no genera colisión física (`sensor: true`): botón y zona de salida. |
-| **userData.kind** | Etiqueta del cuerpo (`'world' | 'player' | 'prop' | 'sensor' | 'door'`) que viaja con el hit del raycast: es como el gameplay identifica *qué* tocó un rayo (ADR-006). |
+| **userData.kind** | Etiqueta del cuerpo (`'world' | 'player' | 'prop' | 'sensor' | 'door'`) que viaja con el hit del raycast: es como el gameplay identifica *qué* tocó un rayo ([ADR-006](adr/ADR-006-eventos.md)). |
 | **KinematicCharacterController** | Controlador de personaje de Rapier: calcula el movimiento de un cuerpo kinemático evitando atravesar geometrías (autostep 0.3 m, snap-to-ground 0.2, pendiente máx. 50°, deslizar 60°). **Uno único** por `PhysicsWorld`. |
 | **moveCharacter** | Flujo del jugador por paso: `computeColliderMovement(desired)` → `setNextKinematicTranslation(t + computedMovement)`. |
 | **CCD** | *Continuous collision detection* (solo en el cubo): evita que un cuerpo rápido atraviese una pared entre pasos. |

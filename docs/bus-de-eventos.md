@@ -83,8 +83,8 @@ export type GameEvents = {
   abajo).
 - **Emisor único, múltiples oyentes** es el patrón: `Button` no sabe cuántas
   puertas existen ni cuáles lo usan; `Door` se suscribe y filtra por `id`
-  (`opensOn`). Es el ADR-006: eventos tipados para mecanismos en vez de
-  referencias directas.
+  (`opensOn`). Es el [ADR-006](adr/ADR-006-eventos.md): eventos tipados para
+  mecanismos en vez de referencias directas.
 - `button:*` viaja **sin saber el resultado** para la puerta (la puerta
   reevalúa su modo `all`/`any` con su propio `Set` activo); `door:changed`
   ya es el **estado resultante** de la puerta.
