@@ -12,11 +12,12 @@ navegador, publicado como sitio estático en GitHub Pages.
 |---|---|---|
 | Render 3D | **Three.js** | Alternativa: Babylon.js. |
 | Física | **Rapier** (`@dimforge/rapier3d-compat`, WASM) | Incluye controlador de personaje kinemático (útil para el jugador). Alternativa más simple: cannon-es. |
-| Build | **Vite** (JavaScript ESM) | Salida estática en `dist/`. Decisión tomada: **sin TypeScript**. |
+| Build | **Vite** + **TypeScript** (ESM) | Salida estática en `dist/`. (El plan inicial contemplaba JS; se implementó en TypeScript.) |
 | Controles FPS | **Pointer Lock API** | Nativa, sin librerías. |
-| Niveles | **TrenchBroom** (mapas de bloques) o **Blender → glTF** | Geometría tipo cajas. |
-| Audio | **Howler.js** o Web Audio | Fuera del MVP. |
-| Assets | CC0: Kenney, Poly Haven, freesound | Sin material de Valve. |
+| Niveles | **JSON** de cajas (datos) | Geometría tipo cajas; `glTF` preparado vía AssetLoader. |
+| Audio | **Web Audio API** (sin librerías) | Implementado: SFX, loops y ambiente. |
+| Texturas | **Procedurales** (CanvasTexture + ruido fBm) | Albedo y normal maps generados por código. |
+| Assets | CC0: Kenney, Freesound | Sin material de Valve. |
 
 ### Restricciones de despliegue (GitHub Pages)
 
@@ -25,10 +26,40 @@ navegador, publicado como sitio estático en GitHub Pages.
   **sin multihilo en WASM**. Rapier corre en un solo hilo; es suficiente.
 - Por eso se usa `rapier3d-compat` (WASM incrustado en el JS) para evitar problemas de
   tipo MIME.
-- `base: '/Portal_Web_2026-II/'` ya está configurado en `vite.config.js`.
+- La base del sitio se controla con la variable `BASE_PATH` en `vite.config.ts`
+  (el workflow la fija a `/<repositorio>/` al desplegar en Pages).
 - Límites: ~1 GB por repositorio, 100 MB por archivo, ~100 GB/mes de ancho de banda.
 - Optimizar peso en fases tardías: texturas WebP/KTX2, glTF con Draco o meshopt.
 - Solo assets propios o CC0 (repositorio público, plan gratuito).
+
+---
+
+## 1b. Estado actual (diciembre 2026)
+
+Fases **0–8 (MVP) completadas** y parte de la **9** en marcha. Resumen de lo
+implementado respecto al plan original:
+
+- **Núcleo**: game loop de paso fijo a 60 Hz con interpolación, bus de eventos,
+  `SceneManager` con estados (menú, juego, pausa, créditos, selector, ajustes,
+  victoria, muerte).
+- **Sistemas**: fachadas de Render (Three.js) y Física (Rapier), entrada con
+  Pointer Lock, **portales** (render a textura, cámara virtual, recorte oblicuo,
+  recursión), y **audio** (Web Audio, SFX + loops + ambiente).
+- **Gameplay**: jugador FPS, portal gun, cubo agarrable que cruza portales
+  conservando el momento, botón + puerta por eventos, zona de salida, agua
+  tóxica letal y muerte con reinicio.
+- **Niveles**: 5 niveles encadenados cargados desde JSON, con dificultad
+  progresiva (el 5 obliga a usar el impulso por portales). Selector de niveles
+  con progreso guardado en `localStorage`.
+- **Cómputo visual**: sombras dinámicas (PCFSoft), post-procesado con **bloom**,
+  tone mapping ACES, y **texturas procedurales** (albedo + normal maps con ruido
+  fBm) con PBR por superficie.
+- **UI**: todas las pantallas con la estética del juego; HUD con mira e
+  indicadores de portal.
+
+**Trabajo pendiente (hoja de ruta):** modelos glTF reales (AssetLoader listo),
+más niveles/variedad de mecanismos, verificación del despliegue online y pruebas
+multi-navegador, y optimización de peso de assets.
 
 ---
 

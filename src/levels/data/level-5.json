@@ -1,0 +1,26 @@
+{
+  "id": "level-5",
+  "name": "05 — Impulso",
+  "killY": -8,
+  "spawn": { "position": [-7, 0, 7], "yaw": 0 },
+  "geometry": [
+    { "id": "floor", "position": [-4, -0.5, 0], "size": [12, 1, 20], "portalable": true },
+    { "id": "pit", "position": [6, -6, 0], "size": [8, 1, 20], "portalable": false },
+    { "id": "launch-wall", "position": [9.75, 6, 0], "size": [0.5, 14, 20], "portalable": true },
+    { "id": "ledge", "position": [4, 5.5, -7], "size": [4, 1, 4], "portalable": false },
+    { "id": "wall-back", "position": [0, 5, 10], "size": [20, 14, 0.5], "portalable": true },
+    { "id": "wall-front", "position": [0, 5, -10], "size": [20, 14, 0.5], "portalable": true },
+    { "id": "wall-left", "position": [-10, 5, 0], "size": [0.5, 14, 20], "portalable": true },
+    { "id": "gate-top", "position": [-7, 8.75, -7], "size": [3, 7.5, 0.5], "portalable": true },
+    { "id": "gate-l", "position": [-9.25, 5, -7], "size": [1.5, 14, 0.5], "portalable": true },
+    { "id": "gate-r", "position": [2.125, 5, -7], "size": [15.25, 14, 0.5], "portalable": true },
+    { "id": "cell-l", "position": [-8.75, 2, -8.25], "size": [0.5, 5, 2.5], "portalable": false },
+    { "id": "cell-r", "position": [-5.25, 2, -8.25], "size": [0.5, 5, 2.5], "portalable": false },
+    { "id": "ceiling", "position": [0, 12, 0], "size": [20, 0.5, 20], "portalable": false, "surface": "ceiling" }
+  ],
+  "entities": [
+    { "type": "button", "id": "button-ledge", "position": [4, 6.05, -7] },
+    { "type": "door", "id": "door-1", "position": [-7, 2, -7], "size": [3, 4, 0.5], "opensOn": ["button-ledge"], "mode": "any" },
+    { "type": "exit", "id": "exit", "position": [-7, 0.6, -9], "size": [1.5, 1.6, 1.2] }
+  ]
+}

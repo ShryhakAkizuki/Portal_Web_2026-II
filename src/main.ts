@@ -10,9 +10,10 @@ import level1 from './levels/data/level-1.json';
 import level2 from './levels/data/level-2.json';
 import level3 from './levels/data/level-3.json';
 import level4 from './levels/data/level-4.json';
+import level5 from './levels/data/level-5.json';
 import type { LevelData } from './types/contracts';
 
-const LEVELS = [level1, level2, level3, level4] as unknown as LevelData[];
+const LEVELS = [level1, level2, level3, level4, level5] as unknown as LevelData[];
 
 async function main(): Promise<void> {
   const el = document.getElementById('game');

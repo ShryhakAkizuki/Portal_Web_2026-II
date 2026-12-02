@@ -1,5 +1,10 @@
 import { type Texture } from 'three';
-import { finalize, makeCanvas, makeFbm } from './noise';
+import { finalize, makeCanvas, makeFbm, makeNormalMap } from './noise';
+
+/** Mapa de normales del hormigón de techo (relieve del grano fBm). */
+export function makeCeilingNormal(size = 256, seed = 1): Texture | null {
+  return makeNormalMap(makeFbm(seed, 5, 4), size, 1.3);
+}
 
 /**
  * Techo de hormigón industrial, totalmente procedural:

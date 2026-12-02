@@ -11,8 +11,13 @@ import { MenuScene } from '../ui/MenuScene';
 import { CreditsScene } from '../ui/CreditsScene';
 import { VictoryScene } from '../ui/VictoryScene';
 import { PauseScene } from '../ui/PauseScene';
+import { DeathScene } from '../ui/DeathScene';
+import { LevelSelectScene } from '../ui/LevelSelectScene';
+import { SettingsScene } from '../ui/SettingsScene';
 import { Hud } from '../ui/Hud';
 import type { Router } from '../ui/Router';
+import { loadSettings, type Settings } from './Storage';
+import { runtimeSettings } from '../config';
 import type { LevelData } from '../types/contracts';
 
 export interface AppDeps {
@@ -36,6 +41,8 @@ export class App implements Router {
   private readonly game: Game;
   private hud: Hud | null = null;
   private pause: PauseScene | null = null;
+  private death: DeathScene | null = null;
+  private session: GameSession | null = null;
   private inGame = false;
 
   constructor(private readonly deps: AppDeps) {
@@ -46,6 +53,7 @@ export class App implements Router {
   }
 
   start(): void {
+    this.applySettings(loadSettings()); // aplica ajustes guardados al arrancar
     this.game.start();
     window.addEventListener('keydown', this.onKeyDown);
     // Salir del pointer-lock durante el juego (Esc o clic fuera) = pausar.
@@ -55,25 +63,44 @@ export class App implements Router {
 
   showMenu(): void {
     this.leaveGame();
+    this.deps.audio.startMenuMusic();
     void this.scenes.change(new MenuScene(this));
   }
 
   showCredits(): void {
     this.leaveGame();
+    this.deps.audio.startMenuMusic();
     void this.scenes.change(new CreditsScene(this));
+  }
+
+  showLevelSelect(): void {
+    this.leaveGame();
+    this.deps.audio.startMenuMusic();
+    const names = this.deps.levels.map((l) => l.name);
+    void this.scenes.change(new LevelSelectScene(this, names));
+  }
+
+  showSettings(): void {
+    this.leaveGame();
+    this.deps.audio.startMenuMusic();
+    void this.scenes.change(
+      new SettingsScene(this, { onChange: (s) => this.applySettings(s) }),
+    );
   }
 
   showVictory(): void {
     this.leaveGame();
+    this.deps.audio.startMenuMusic();
     void this.scenes.change(new VictoryScene(this));
   }
 
-  startGame(): void {
+  startGame(levelIndex = 0): void {
     this.leaveGame();
+    this.deps.audio.stopMenuMusic(); // la música de menú no suena en el juego
     this.inGame = true;
     this.hud = new Hud(this.deps.bus);
     this.hud.mount();
-    const session = new GameSession(
+    this.session = new GameSession(
       {
         physics: this.deps.physics,
         renderer: this.deps.renderer,
@@ -84,8 +111,45 @@ export class App implements Router {
         router: this,
       },
       this.deps.levels,
+      levelIndex,
     );
-    void this.scenes.change(session);
+    void this.scenes.change(this.session);
+    this.deps.audio.startAmbient();
+    this.deps.input.lockPointer();
+  }
+
+  /** Aplica ajustes (sensibilidad, FOV, volumen) de forma inmediata. */
+  private applySettings(s: Settings): void {
+    runtimeSettings.sensitivity = s.sensitivity;
+    this.deps.renderer.camera.fov = s.fov;
+    this.deps.renderer.camera.updateProjectionMatrix();
+    this.deps.audio.setMasterVolume(s.volume);
+  }
+
+  showDeath(): void {
+    if (!this.inGame || this.death) {
+      return;
+    }
+    this.game.paused = true;
+    // Montar la pantalla ANTES de soltar el puntero: así el handler de
+    // pointerlockchange ve `this.death` y no abre además la pausa.
+    this.death = new DeathScene({
+      onRetry: () => this.retryLevel(),
+      onMenu: () => this.showMenu(),
+    });
+    this.death.enter();
+    // Liberar el puntero: aparece el cursor para el menú y, al no estar
+    // capturado, la cámara deja de rotar con el ratón.
+    document.exitPointerLock();
+  }
+
+  private retryLevel(): void {
+    if (this.death) {
+      this.death.exit();
+      this.death = null;
+    }
+    this.session?.restartLevel();
+    this.game.paused = false;
     this.deps.input.lockPointer();
   }
 
@@ -95,12 +159,23 @@ export class App implements Router {
       this.pause.exit();
       this.pause = null;
     }
+    if (this.death) {
+      this.death.exit();
+      this.death = null;
+    }
     this.game.paused = false;
     if (this.hud) {
       this.hud.dispose();
       this.hud = null;
     }
+    this.deps.audio.stopAmbient();
+    this.session = null;
     this.inGame = false;
+    // Liberar el puntero al salir del juego (victoria, menú…): reaparece el
+    // cursor para la UI. Es idempotente si ya estaba suelto.
+    if (typeof document !== 'undefined') {
+      document.exitPointerLock();
+    }
   }
 
   private readonly onKeyDown = (ev: KeyboardEvent): void => {
@@ -119,7 +194,8 @@ export class App implements Router {
       return;
     }
     const locked = document.pointerLockElement !== null;
-    if (!locked && !this.pause) {
+    // No abrir pausa si hay pantalla de muerte activa (ya está detenido).
+    if (!locked && !this.pause && !this.death) {
       this.openPause();
     }
   };

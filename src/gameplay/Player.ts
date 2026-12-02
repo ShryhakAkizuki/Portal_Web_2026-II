@@ -1,4 +1,4 @@
-import { PLAYER } from '../config';
+import { PLAYER, runtimeSettings } from '../config';
 import { Vector3 } from 'three';
 import type { Matrix4 } from 'three';
 import { BaseEntity, type EntityDeps } from './Entity';
@@ -95,12 +95,9 @@ export class Player extends BaseEntity implements IPlayer {
   }
 
   look(dx: number, dy: number): void {
-    this.yaw -= dx * PLAYER.lookSensitivity;
-    this.pitch = clamp(
-      this.pitch - dy * PLAYER.lookSensitivity,
-      -PLAYER.maxPitch,
-      PLAYER.maxPitch,
-    );
+    const s = PLAYER.lookSensitivity * runtimeSettings.sensitivity;
+    this.yaw -= dx * s;
+    this.pitch = clamp(this.pitch - dy * s, -PLAYER.maxPitch, PLAYER.maxPitch);
   }
 
   lookDirection(): Vec3 {

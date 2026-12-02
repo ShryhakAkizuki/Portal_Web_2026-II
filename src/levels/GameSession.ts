@@ -2,6 +2,7 @@ import { Level } from './Level';
 import { PortalGun } from '../gameplay/PortalGun';
 import { PropHolder } from '../gameplay/PropHolder';
 import { FootstepController } from '../gameplay/FootstepController';
+import { unlockLevel } from '../core/Storage';
 import type {
   IEventBus,
   IInput,
@@ -47,6 +48,7 @@ export class GameSession implements Scene {
   constructor(
     private readonly deps: GameSessionDeps,
     levels: readonly LevelData[],
+    private readonly startIndex = 0,
   ) {
     if (levels.length === 0) {
       throw new Error('GameSession necesita al menos un nivel');
@@ -64,7 +66,8 @@ export class GameSession implements Scene {
   }
 
   enter(): void {
-    this.index = 0;
+    this.index = Math.min(Math.max(0, this.startIndex), this.levels.length - 1);
+    unlockLevel(this.index);
     this.offCompleted = this.deps.bus.on('level:completed', () => this.onLevelCompleted());
     this.offDied = this.deps.bus.on('player:died', () => this.onPlayerDied());
     this.loadLevel(this.index);
@@ -75,13 +78,27 @@ export class GameSession implements Scene {
     this.checkFall();
   }
 
-  /** Plano de muerte: si el jugador cae bajo `killY`, muere y reinicia el nivel. */
+  /**
+   * Plano de muerte: si el jugador cae bajo `killY`, muere. Además, si un cubo
+   * cae al vacío, se reubica en su spawn para no bloquear el puzle (robustez).
+   */
   private checkFall(): void {
-    if (this.resetting || this.player === null || this.player.body === undefined) {
+    const killY = this.levels[this.index].killY;
+    if (killY === undefined || this.current === null) {
       return;
     }
-    const killY = this.levels[this.index].killY;
-    if (killY === undefined) {
+
+    // Reubicar props caídos (antes de comprobar al jugador).
+    for (const e of this.current.entities) {
+      if (e.kind === 'prop' && e.body !== undefined) {
+        const y = this.deps.physics.getPose(e.body).position[1];
+        if (y < killY && isRespawnable(e)) {
+          e.respawn();
+        }
+      }
+    }
+
+    if (this.resetting || this.player === null || this.player.body === undefined) {
       return;
     }
     const y = this.deps.physics.getPose(this.player.body).position[1];
@@ -104,16 +121,21 @@ export class GameSession implements Scene {
     this.player = null;
   }
 
+  /** Reinicia el nivel actual desde cero (lo usa la pantalla de muerte). */
+  restartLevel(): void {
+    this.resetting = false;
+    this.loadLevel(this.index);
+  }
+
   private onPlayerDied(): void {
     if (this.resetting || this.advancing) {
       return;
     }
     this.resetting = true;
-    // Posponer: el evento llega durante el update; no recargar mientras se itera.
-    queueMicrotask(() => {
-      this.resetting = false;
-      this.loadLevel(this.index); // reinicia el nivel actual
-    });
+    // Muestra la pantalla de muerte; el reinicio lo decide el jugador
+    // (Reintentar) a través del router. Posponer para no tocar la escena
+    // mientras se está iterando el update del nivel.
+    queueMicrotask(() => this.deps.router.showDeath());
   }
 
   private onLevelCompleted(): void {
@@ -136,6 +158,7 @@ export class GameSession implements Scene {
       return;
     }
     this.index = next;
+    unlockLevel(this.index); // guarda el progreso al llegar a un nivel nuevo
     this.loadLevel(this.index);
   }
 
@@ -182,4 +205,9 @@ export class GameSession implements Scene {
 
     this.current = level;
   }
+}
+
+/** Entidad con `respawn()` (p. ej. el cubo), para reubicarla si cae al vacío. */
+function isRespawnable(e: unknown): e is { respawn: () => void } {
+  return typeof (e as { respawn?: unknown }).respawn === 'function';
 }

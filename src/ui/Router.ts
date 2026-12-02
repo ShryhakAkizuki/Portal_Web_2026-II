@@ -8,8 +8,14 @@ export interface Router {
   showMenu(): void;
   /** Mostrar la pantalla de créditos. */
   showCredits(): void;
-  /** Empezar una partida nueva desde el primer nivel. */
-  startGame(): void;
+  /** Empezar una partida; si se da `levelIndex`, arranca en ese nivel. */
+  startGame(levelIndex?: number): void;
+  /** Mostrar el selector de niveles. */
+  showLevelSelect(): void;
+  /** Mostrar la pantalla de ajustes. */
+  showSettings(): void;
   /** Mostrar la pantalla de victoria (fin de la partida). */
   showVictory(): void;
+  /** Mostrar la pantalla de muerte (el jugador murió en el nivel actual). */
+  showDeath(): void;
 }

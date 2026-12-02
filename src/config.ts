@@ -14,6 +14,10 @@ export const PLAYER = {
 export const INTERACT_RANGE = 2.5;
 export const HOLD_DISTANCE = 1.5;
 
+// Multiplicador de sensibilidad del ratón ajustable en tiempo real desde la
+// pantalla de Ajustes (1 = sensibilidad base de PLAYER.lookSensitivity).
+export const runtimeSettings = { sensitivity: 1 };
+
 // Capas de render (three.js Layers). La capa 0 es la escena normal, visible
 // por todas las cámaras. Separamos dos casos especiales:
 //  - VIEWMODEL: la pistola en primera persona. Solo la cámara principal la ve;
@@ -74,6 +78,12 @@ export const AUDIO = {
   doorOpen: 'audio/door_open.ogg',
   doorClose: 'audio/door_close.ogg',
   cubeHold: 'audio/cube_hold_loop.ogg',
+  portalPlace: 'audio/portal_place.ogg',
+  portalCross: 'audio/portal_cross.ogg',
+  victory: 'audio/victory.ogg',
+  death: 'audio/death.ogg',
+  ambient: 'audio/ambient_loop.ogg',
+  menuMusic: 'audio/menu_music.ogg',
 } as const;
 
 // Volumen por tipo de sonido (0..1) y variación de tono (pitch) aleatoria.
@@ -123,6 +133,36 @@ export const PROP_IMPACT = {
 export const AUDIO_GAIN_IMPACT = 0.7; // volumen base del impacto
 export const AUDIO_GAIN_RELEASE = 0.4; // "clack" al soltar el cubo
 export const AUDIO_GAIN_DOOR = 0.7; // abrir/cerrar puerta
+export const AUDIO_GAIN_PORTAL = 0.55; // cruzar portal
+export const AUDIO_GAIN_PORTAL_PLACE = 0.3; // colocar portal (suave, tras el láser)
+export const PORTAL_PLACE_DELAY = 0.12; // s de retardo tras el disparo
+export const AUDIO_GAIN_VICTORY = 0.7; // transición al pasar de sala
+export const AUDIO_GAIN_DEATH = 0.7; // sonido de muerte
+export const AUDIO_GAIN_AMBIENT = 0.22; // dron de ambiente (loop de fondo)
+export const AUDIO_GAIN_MENU_MUSIC = 0.4; // música del menú (loop)
+// Iluminación y sombras dinámicas. La luz direccional proyecta sombras con una
+// cámara ortográfica que cubre el área típica de un nivel.
+export const LIGHTING = {
+  ambient: 0.55,
+  directional: 1.1,
+  dirPosition: [8, 14, 6] as const,
+  shadowMapSize: 2048,
+  shadowCamSpan: 16, // medio ancho del volumen de sombra (ortográfica)
+  shadowCamNear: 1,
+  shadowCamFar: 60,
+  shadowBias: -0.0004,
+  shadowNormalBias: 0.02,
+} as const;
+
+// Post-procesado (bloom) sobre el pase final a pantalla. Realza los emisivos
+// (portales, cubo, salida, agua). No afecta al render-to-texture de portales.
+export const BLOOM = {
+  enabled: true,
+  strength: 0.55,
+  radius: 0.4,
+  threshold: 0.75,
+} as const;
+
 export const GROUPS = { WORLD: 0x0001, PLAYER: 0x0002, PROP: 0x0004, SENSOR: 0x0008 } as const;
 export const ALL_GROUPS = 0xffff;
 export const interactionGroups = (membership: number, filter: number): number => (((membership & 0xffff) << 16) | (filter & 0xffff)) >>> 0;

@@ -19,18 +19,27 @@ class SpyRouter implements Router {
   showVictory(): void {
     this.calls.push('victory');
   }
+  showDeath(): void {
+    this.calls.push('death');
+  }
+  showLevelSelect(): void {
+    this.calls.push('levels');
+  }
+  showSettings(): void {
+    this.calls.push('settings');
+  }
 }
 
 describe('MenuScene', () => {
   it('monta un overlay con botones Jugar y Créditos; se desmonta al salir', () => {
-    const { doc, win, body } = makeFakeDom();
+    const { doc, win, body, find } = makeFakeDom();
     const router = new SpyRouter();
     const scene = new MenuScene(router, { doc, win, parent: body as unknown as HTMLElement });
 
     scene.enter();
     expect(body.children.length).toBe(1); // overlay montado
-    const buttons = (body.children[0] as unknown as FakeNode).children.filter((c) => c.tag === 'button');
-    expect(buttons.map((b) => b.textContent)).toEqual(['Jugar', 'Créditos']);
+    const buttons = find(body, (n) => n.tag === 'button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['Jugar', 'Niveles', 'Ajustes', 'Créditos']);
 
     scene.exit();
     expect(body.children.length).toBe(0); // desmontado sin dejar nodos

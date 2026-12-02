@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   hashString,
+  makeCeilingNormal,
   makeCeilingTexture,
   makePanelTexture,
+  makeWallNormal,
   makeWaterTexture,
 } from '../../src/systems/textures';
 
@@ -15,6 +17,8 @@ describe('texturas procedurales', () => {
     expect(makePanelTexture(false)).toBeNull();
     expect(makeCeilingTexture(256, 1)).toBeNull();
     expect(makeWaterTexture(256, 1)).toBeNull();
+    expect(makeWallNormal(256, 1)).toBeNull();
+    expect(makeCeilingNormal(256, 1)).toBeNull();
   });
 
   it('hashString es determinista y distingue cadenas', () => {

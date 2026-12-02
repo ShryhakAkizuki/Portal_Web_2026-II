@@ -1,9 +1,16 @@
 import {
   AUDIO,
   AUDIO_GAIN,
+  AUDIO_GAIN_AMBIENT,
+  AUDIO_GAIN_DEATH,
+  AUDIO_GAIN_MENU_MUSIC,
   AUDIO_GAIN_DOOR,
   AUDIO_GAIN_IMPACT,
+  AUDIO_GAIN_PORTAL,
+  AUDIO_GAIN_PORTAL_PLACE,
   AUDIO_GAIN_RELEASE,
+  PORTAL_PLACE_DELAY,
+  AUDIO_GAIN_VICTORY,
   AUDIO_PITCH_VARIATION,
   HOLD_HUM,
   JUMP_PITCH,
@@ -33,6 +40,10 @@ export class AudioSystem {
   private holdSource: AudioBufferSourceNode | null = null;
   private holdGain: GainNode | null = null;
 
+  // Bucle de ambiente de fondo y música del menú.
+  private ambientSource: AudioBufferSourceNode | null = null;
+  private menuSource: AudioBufferSourceNode | null = null;
+
   constructor(private readonly bus: IEventBus) {
     this.ctx = new AudioContext();
     this.master = this.ctx.createGain();
@@ -49,6 +60,12 @@ export class AudioSystem {
       AUDIO.doorOpen,
       AUDIO.doorClose,
       AUDIO.cubeHold,
+      AUDIO.portalPlace,
+      AUDIO.portalCross,
+      AUDIO.victory,
+      AUDIO.death,
+      AUDIO.ambient,
+      AUDIO.menuMusic,
     ];
     await Promise.all(urls.map((url) => this.acquire(url)));
     this.ready = true;
@@ -60,6 +77,11 @@ export class AudioSystem {
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
+  }
+
+  /** Ajusta el volumen maestro (0..1). */
+  setMasterVolume(v: number): void {
+    this.master.gain.value = Math.min(1, Math.max(0, v));
   }
 
   /** Láser (disparo de portal) con tono aleatorio. */
@@ -108,6 +130,82 @@ export class AudioSystem {
     this.playOneShot(open ? AUDIO.doorOpen : AUDIO.doorClose, AUDIO_GAIN_DOOR);
   }
 
+  /**
+   * Colocar un portal: zumbido de plasma suave, con un pequeño retardo tras el
+   * láser del disparo para que no se solapen.
+   */
+  playPortalPlace(): void {
+    this.playOneShot(AUDIO.portalPlace, AUDIO_GAIN_PORTAL_PLACE, 1, PORTAL_PLACE_DELAY);
+  }
+
+  /** Cruzar un portal (teletransporte). */
+  playPortalCross(): void {
+    this.playOneShot(AUDIO.portalCross, AUDIO_GAIN_PORTAL);
+  }
+
+  /** Transición al completar el nivel: puerta pesada cerrándose (cambio de sala). */
+  playVictory(): void {
+    this.playOneShot(AUDIO.victory, AUDIO_GAIN_VICTORY);
+  }
+
+  /** Sonido de muerte del jugador. */
+  playDeath(): void {
+    this.playOneShot(AUDIO.death, AUDIO_GAIN_DEATH);
+  }
+
+  /** Arranca el dron de ambiente en bucle (idempotente). */
+  startAmbient(): void {
+    const buffer = this.buffers.get(AUDIO.ambient);
+    if (!this.ready || buffer === undefined || this.ambientSource !== null) {
+      return;
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    const g = this.ctx.createGain();
+    g.gain.value = AUDIO_GAIN_AMBIENT;
+    src.connect(g).connect(this.master);
+    src.start();
+    this.ambientSource = src;
+  }
+
+  /** Detiene el dron de ambiente. */
+  stopAmbient(): void {
+    if (this.ambientSource === null) {
+      return;
+    }
+    this.ambientSource.stop();
+    this.ambientSource = null;
+  }
+
+  /** Arranca la música del menú en bucle (idempotente). */
+  startMenuMusic(): void {
+    const buffer = this.buffers.get(AUDIO.menuMusic);
+    if (!this.ready || buffer === undefined || this.menuSource !== null) {
+      return;
+    }
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    const g = this.ctx.createGain();
+    g.gain.value = AUDIO_GAIN_MENU_MUSIC;
+    src.connect(g).connect(this.master);
+    src.start();
+    this.menuSource = src;
+  }
+
+  /** Detiene la música del menú. */
+  stopMenuMusic(): void {
+    if (this.menuSource === null) {
+      return;
+    }
+    this.menuSource.stop();
+    this.menuSource = null;
+  }
+
   /** Inicia el bucle del campo de contención (cubo agarrado), con fade in. */
   startHold(): void {
     const buffer = this.buffers.get(AUDIO.cubeHold);
@@ -153,6 +251,8 @@ export class AudioSystem {
     }
     this.offBus.length = 0;
     this.stopHold();
+    this.stopAmbient();
+    this.stopMenuMusic();
     void this.ctx.close();
   }
 
@@ -167,6 +267,10 @@ export class AudioSystem {
     );
     this.offBus.push(this.bus.on('prop:impact', (d) => this.playImpact(d.strength)));
     this.offBus.push(this.bus.on('door:changed', (d) => this.playDoor(d.open)));
+    this.offBus.push(this.bus.on('portal:placed', () => this.playPortalPlace()));
+    this.offBus.push(this.bus.on('portal:crossed', () => this.playPortalCross()));
+    this.offBus.push(this.bus.on('level:completed', () => this.playVictory()));
+    this.offBus.push(this.bus.on('player:died', () => this.playDeath()));
   }
 
   private randomFootstep(): string {
@@ -179,7 +283,7 @@ export class AudioSystem {
     return list[Math.floor(Math.random() * list.length)];
   }
 
-  private playOneShot(url: string, gain: number, pitch = 1): void {
+  private playOneShot(url: string, gain: number, pitch = 1, delay = 0): void {
     if (!this.ready) {
       return;
     }
@@ -196,7 +300,8 @@ export class AudioSystem {
     const g = this.ctx.createGain();
     g.gain.value = gain;
     src.connect(g).connect(this.master);
-    src.start();
+    // `delay` (s) programa el inicio en el futuro del reloj de audio.
+    src.start(this.ctx.currentTime + Math.max(0, delay));
   }
 
   private async acquire(url: string): Promise<void> {

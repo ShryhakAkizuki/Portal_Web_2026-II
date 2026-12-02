@@ -11,12 +11,14 @@ export class Prop extends BaseEntity implements IProp {
   held = false;
 
   private readonly bus: IEventBus;
+  private readonly spawn: Vec3;
   private readonly prevVel: Vec3 = [0, 0, 0];
   private impactCooldown = 0;
 
   constructor(deps: EntityDeps, bus: IEventBus, id: string, position: Vec3) {
     super(id, 'prop', deps);
     this.bus = bus;
+    this.spawn = [position[0], position[1], position[2]];
     this.body = deps.physics.createBody({
       type: 'dynamic',
       position,
@@ -39,6 +41,8 @@ export class Prop extends BaseEntity implements IProp {
       }),
     );
     mesh.position.set(position[0], position[1], position[2]);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     this.attachMesh(mesh);
 
     // Sincroniza la velocidad de referencia con el estado inicial del cuerpo
@@ -80,6 +84,22 @@ export class Prop extends BaseEntity implements IProp {
       this.impactCooldown = PROP_IMPACT.cooldown;
       this.bus.emit('prop:impact', { id: this.id, strength });
     }
+  }
+
+  /** Devuelve el cubo a su posición inicial (si cayó al vacío). */
+  respawn(): void {
+    if (!this.body) {
+      return;
+    }
+    if (this.held) {
+      this.release();
+    }
+    this.deps.physics.setPose(this.body, this.spawn);
+    this.deps.physics.setVelocity(this.body, [0, 0, 0], [0, 0, 0]);
+    this.prevVel[0] = 0;
+    this.prevVel[1] = 0;
+    this.prevVel[2] = 0;
+    this.resetInterpolation();
   }
 
   onTeleport(): void {
