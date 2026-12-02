@@ -18,6 +18,15 @@ class SpyRouter implements Router {
   showVictory(): void {
     this.calls.push('victory');
   }
+  showDeath(): void {
+    this.calls.push('death');
+  }
+  showLevelSelect(): void {
+    this.calls.push('levels');
+  }
+  showSettings(): void {
+    this.calls.push('settings');
+  }
 }
 
 describe('VictoryScene', () => {

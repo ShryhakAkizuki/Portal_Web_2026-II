@@ -1,0 +1,3 @@
+Menu music: "Another Space Background Track (Observing The Star)"
+Source: OpenGameArt.org  ·  License: CC0 1.0 Universal (public domain)
+Obtained via: github.com/Shadowpasha/MSP-Martian-Space-Program (assets/audio/bgm_menu.ogg)
