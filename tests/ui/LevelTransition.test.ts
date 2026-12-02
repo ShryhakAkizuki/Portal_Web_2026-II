@@ -81,6 +81,49 @@ describe('LevelTransition', () => {
     expect(order).toEqual(['reveal', 'closed']);
   });
 
+  it('espera a que termine el audio del diálogo antes de abrir (onReveal devuelve ms)', () => {
+    const { doc, body } = makeFakeDom();
+    const clock = makeClock();
+    const halfMs = 100;
+    const holdMs = 100;
+    const caption = 'HOLA'; // corto: la ventana cerrada normal sería pequeña
+    const typeMs = (caption.length / 34) * 1000;
+    const audioMs = 4000; // el audio dura mucho más que la ventana normal
+    const normalCloseEnd = halfMs + typeMs + holdMs;
+    const t = new LevelTransition({
+      doc,
+      parent: body as unknown as HTMLElement,
+      halfMs,
+      holdMs,
+      now: clock.now,
+      raf: clock.raf,
+    });
+
+    let closedCount = 0;
+    const done = t.run(() => closedCount += 1, {
+      caption,
+      onReveal: () => audioMs, // simula un diálogo de 4 s
+    });
+
+    // Avanza en pasos pequeños para que el `onReveal` se dispare cerca de halfMs
+    // (como en un rAF real), y el audio extienda la ventana cerrada desde ahí.
+    for (let tms = 0; tms <= normalCloseEnd + 20; tms += 16) {
+      clock.advanceTo(tms);
+    }
+    // En el punto donde SIN audio ya se habría cargado el nivel, aún NO ocurre:
+    // la cortina sigue cerrada esperando a que termine la voz (~halfMs + audioMs).
+    expect(closedCount).toBe(0);
+
+    // Pasado el tiempo del audio (desde el reveal ~halfMs), ya carga.
+    clock.advanceTo(halfMs + audioMs + 20);
+    expect(closedCount).toBe(1);
+
+    // Y abre después (se desmonta al terminar la apertura).
+    clock.advanceTo(halfMs + audioMs + 20 + halfMs);
+    void done;
+    expect(body.children.length).toBe(0);
+  });
+
   it('con DOM: cierra, escribe la frase, llama onClosed tras escribirla y abre', async () => {
     const { doc, body } = makeFakeDom();
     const clock = makeClock();

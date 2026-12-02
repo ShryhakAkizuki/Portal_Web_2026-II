@@ -169,18 +169,20 @@ export class AudioSystem {
   /**
    * Diálogo (voz) de la cortina de carga del nivel `index` (0 = nivel 1). Corta
    * cualquier diálogo anterior para que no se solapen al encadenar niveles.
+   * Devuelve la duración del clip en ms (0 si no se pudo reproducir), para que la
+   * cortina pueda esperar a que termine la voz antes de abrir.
    */
-  playDialog(index: number): void {
+  playDialog(index: number): number {
     const url = AUDIO.dialogs[index];
     if (url === undefined) {
-      return;
+      return 0;
     }
-    this.playDialogClip(url);
+    return this.playDialogClip(url);
   }
 
-  /** Diálogo de victoria (al terminar la campaña). */
-  playDialogWin(): void {
-    this.playDialogClip(AUDIO.dialogWin);
+  /** Diálogo de victoria (al terminar la campaña). Devuelve su duración en ms. */
+  playDialogWin(): number {
+    return this.playDialogClip(AUDIO.dialogWin);
   }
 
   /** Detiene el diálogo en curso (si lo hay). */
@@ -196,13 +198,14 @@ export class AudioSystem {
     this.dialogSource = null;
   }
 
-  private playDialogClip(url: string): void {
+  /** Reproduce un clip de voz y devuelve su duración en ms (0 si no sonó). */
+  private playDialogClip(url: string): number {
     if (!this.ready) {
-      return;
+      return 0;
     }
     const buffer = this.buffers.get(url);
     if (buffer === undefined) {
-      return;
+      return 0;
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
@@ -220,6 +223,7 @@ export class AudioSystem {
     };
     src.start();
     this.dialogSource = src;
+    return buffer.duration * 1000;
   }
 
   /** Arranca la música ambiental de los niveles en bucle (idempotente). */

@@ -140,11 +140,8 @@ export class App implements Router {
         {
           caption: startQuote,
           // Voz de bienvenida en sincronía con la frase (cortina ya cerrada).
-          onReveal: () => {
-            if (this.inGame) {
-              this.deps.audio.playDialog(startIdx);
-            }
-          },
+          // Devolvemos su duración: la cortina no abre hasta que la voz termina.
+          onReveal: () => (this.inGame ? this.deps.audio.playDialog(startIdx) : 0),
         },
       )
       .then(() => {
@@ -177,12 +174,9 @@ export class App implements Router {
         {
           caption,
           // La voz arranca en sincronía con el texto (cortina ya cerrada), no al
-          // final (que es cuando se hace la carga pesada del nivel).
-          onReveal: () => {
-            if (this.inGame) {
-              this.deps.audio.playDialog(levelIndex);
-            }
-          },
+          // final (que es cuando se hace la carga pesada del nivel). Devolvemos su
+          // duración para que la cortina no abra hasta que la voz termine.
+          onReveal: () => (this.inGame ? this.deps.audio.playDialog(levelIndex) : 0),
         },
       )
       .then(() => {

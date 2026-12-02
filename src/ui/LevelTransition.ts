@@ -22,8 +22,12 @@ export interface LevelTransitionRunOptions {
    * Se invoca una sola vez en el instante en que la cortina queda cerrada y la
    * frase empieza a escribirse. Pensado para arrancar la voz/diálogo en sincronía
    * con el texto (NO para la carga pesada; eso es `onClosed`).
+   *
+   * Puede devolver una duración en ms (p. ej. la del audio del diálogo): la
+   * cortina no se abrirá hasta que haya pasado ese tiempo desde el `onReveal`,
+   * de modo que la voz termine antes de abrir y devolver el foco al juego.
    */
-  onReveal?: () => void;
+  onReveal?: () => number | void;
 }
 
 /**
@@ -98,7 +102,9 @@ export class LevelTransition {
       ? (this.captionText.length / this.typeCps) * 1000
       : 0;
     const closedWindow = typeMs + this.holdMs; // tiempo cerrada antes de abrir
-    const closeEnd = this.halfMs + closedWindow;
+    // `closeEnd` puede ampliarse en `onReveal` si el diálogo dura más: la cortina
+    // no abre (ni devuelve el foco) hasta que la voz termina.
+    let closeEnd = this.halfMs + closedWindow;
 
     return new Promise<void>((resolve) => {
       let closedFired = false;
@@ -134,10 +140,15 @@ export class LevelTransition {
         this.setCaption(elapsed, cover);
 
         // Al quedar cerrada la cortina (empieza a escribirse la frase) arranca la
-        // voz, en sincronía con el texto.
+        // voz, en sincronía con el texto. Si el diálogo dura más que la ventana
+        // cerrada prevista, ampliamos `closeEnd` para esperar a que termine antes
+        // de abrir (y de devolver el foco al juego).
         if (!revealFired && elapsed >= this.halfMs) {
           revealFired = true;
-          opts.onReveal?.();
+          const audioMs = opts.onReveal?.() ?? 0;
+          if (audioMs > 0) {
+            closeEnd = Math.max(closeEnd, elapsed + audioMs);
+          }
         }
         if (closedFired && elapsed >= openStart + this.halfMs) {
           this.destroy();
