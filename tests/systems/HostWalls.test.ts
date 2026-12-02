@@ -168,3 +168,42 @@ describe('HostWalls (T26)', () => {
     expect(w.rb.isEnabled()).toBe(true);
   });
 });
+
+describe('HostWalls — robustez al descargar el nivel', () => {
+  let pw: PhysicsWorld;
+  let hw: HostWalls;
+
+  beforeEach(async () => {
+    pw = await PhysicsWorld.create();
+    hw = new HostWalls(pw);
+  });
+
+  it('reset() libera piezas y olvida los registros (sin tocar cuerpos muertos después)', () => {
+    const w = makeWall(pw, [0, 2, 0], 'muro');
+    pw.step(1 / 60);
+    const base = pw.bodyCount();
+
+    hw.setHole('blue', w, state(w, 'blue', [0, 2, 0], [0, 0, 1], [0, 1, 0]));
+    pw.step(1 / 60);
+    expect(pw.bodyCount()).toBe(base + 4);
+
+    hw.reset();
+    pw.step(1 / 60);
+    // Piezas eliminadas y pared original re-habilitada.
+    expect(pw.bodyCount()).toBe(base);
+    expect(w.rb.isEnabled()).toBe(true);
+
+    // Un segundo reset es inofensivo (no quedan registros).
+    hw.reset();
+    expect(pw.bodyCount()).toBe(base);
+  });
+
+  it('setBodyEnabled sobre un cuerpo ya eliminado no revienta (defensa use-after-free)', () => {
+    const w = makeWall(pw, [0, 2, 0], 'muro');
+    pw.step(1 / 60);
+    pw.removeBody(w); // el cuerpo deja de existir en el mundo Rapier
+    // No debe lanzar (antes: Rapier abortaba con "unreachable").
+    expect(() => pw.setBodyEnabled(w, true)).not.toThrow();
+    expect(() => pw.setBodyEnabled(w, false)).not.toThrow();
+  });
+});

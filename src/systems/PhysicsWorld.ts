@@ -236,6 +236,12 @@ export class PhysicsWorld implements IPhysicsWorld {
   }
 
   setBodyEnabled(body: PhysicsBody, enabled: boolean): void {
+    // Defensa contra use-after-free: si el cuerpo ya fue eliminado del mundo
+    // (p. ej. al descargar el nivel), `rb.setEnabled` sobre un handle liberado
+    // hace que Rapier aborte con "unreachable". Ignoramos la llamada en ese caso.
+    if (!this.byCollider.has(body.collider.handle)) {
+      return;
+    }
     body.rb.setEnabled(enabled);
   }
 

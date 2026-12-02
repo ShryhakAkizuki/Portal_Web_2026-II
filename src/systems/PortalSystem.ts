@@ -120,6 +120,11 @@ export class PortalSystem implements IPortalSystem {
     this.remove('orange');
     this.clones.update([], this.portals, this.renderer);
     this.tracked.clear();
+    // Vaciar también el registro de paredes anfitrionas: `clearHole` por color no
+    // elimina las entradas de `regs`, que retendrían referencias a cuerpos del
+    // nivel que se va a descargar (quedarían colgantes). `reset` libera las piezas
+    // recortadas y olvida esas referencias mientras los cuerpos aún están vivos.
+    this.hostWalls.reset();
   }
 
   get(color: PortalColor): PortalState | null {
