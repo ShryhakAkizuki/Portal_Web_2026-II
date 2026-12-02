@@ -51,7 +51,7 @@ implementado respecto al plan original:
 - **Niveles**: 5 niveles encadenados cargados desde JSON, con dificultad
   progresiva (el 5 obliga a usar el impulso por portales). Selector de niveles
   con progreso guardado en `localStorage`.
-- **Cómputo visual**: sombras dinámicas (PCFSoft), post-procesado con **bloom**,
+- **Computación visual**: sombras dinámicas (PCFSoft), post-procesado con **bloom**,
   tone mapping ACES, y **texturas procedurales** (albedo + normal maps con ruido
   fBm) con PBR por superficie.
 - **UI**: todas las pantallas con la estética del juego; HUD con mira e

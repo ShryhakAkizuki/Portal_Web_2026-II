@@ -16,6 +16,7 @@
     { "id": "ceiling", "position": [0, 8, 0], "size": [20, 0.5, 20], "portalable": false, "surface": "ceiling" }
   ],
   "entities": [
+    { "type": "decal", "id": "graffiti", "position": [-9.74, 3, 3], "size": [3.4, 3.4], "normal": [1, 0, 0], "image": "textures/graffiti-3.png" },
     { "type": "cube", "id": "cube-1", "position": [-6, 1, 3] },
     { "type": "button", "id": "button-floor", "position": [-6, 0.05, -2] },
     { "type": "button", "id": "button-ledge", "position": [7, 3.55, -6] },

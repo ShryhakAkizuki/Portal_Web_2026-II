@@ -2,7 +2,7 @@
 
 Recreación **académica** de la mecánica de "portales" en 3D, jugable en el
 navegador (Three.js + Rapier + Vite + TypeScript). Proyecto del curso de
-Cómputo Visual (2026-II).
+Computación Visual (2026-II).
 
 ## Equipo
 
@@ -114,7 +114,8 @@ Créditos de audio (todos CC0):
   nivel — [Kenney](https://kenney.nl) (CC0).
 - Apertura/cierre de puerta — [saangosu](https://freesound.org/people/saangosu/) en Freesound (CC0).
 - Chapoteo de agua (muerte) — colección CC0 pública (ver `public/audio/splash-CC0-LICENSE.txt`).
-- Música del menú — "Another Space Background Track (Observing The Star)", OpenGameArt — CC0.
+- Música del menú y de los niveles — tracks ambientales espaciales de OpenGameArt (CC0; ver
+  `public/audio/menu_music-CC0-LICENSE.txt` y `level_music-CC0-LICENSE.txt`).
 
 Las texturas de los niveles y los modelos del jugador y la pistola son
 **procedurales** (generados por código, incluidos los *normal maps*), sin

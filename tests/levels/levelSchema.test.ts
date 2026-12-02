@@ -237,4 +237,61 @@ describe('validateLevel', () => {
       makeLevel((l) => (l.entities = [entity('exit', 'e1', [0, 0, 4]), entity('exit', 'e2', [0, 0, 5])])),
     'entities');
   });
+
+  const decal = (extra?: Record<string, unknown>): Record<string, unknown> => ({
+    type: 'decal',
+    id: 'g1',
+    position: [-7.74, 2.6, 2],
+    size: [2, 2],
+    normal: [1, 0, 0],
+    image: 'textures/graffiti-1.png',
+    ...extra,
+  });
+
+  it('acepta un nivel con un decal válido', () => {
+    const lvl = makeLevel((l) => {
+      l.entities = [decal(), entity('exit', 'exit1', [0, 0, 4])];
+    });
+    expect(validateLevel(lvl)).toBe(lvl);
+  });
+
+  it('decal con size de 3 componentes (debe ser 2)', () => {
+    throws(() =>
+      makeLevel((l) => (l.entities = [decal({ size: [2, 2, 2] }), entity('exit', 'exit1', [0, 0, 4])])),
+    'entities[0].size');
+  });
+
+  it('decal con size ≤ 0', () => {
+    throws(() =>
+      makeLevel((l) => (l.entities = [decal({ size: [2, 0] }), entity('exit', 'exit1', [0, 0, 4])])),
+    'entities[0].size[1]');
+  });
+
+  it('decal con size no array', () => {
+    throws(() =>
+      makeLevel((l) => (l.entities = [decal({ size: '2x2' }), entity('exit', 'exit1', [0, 0, 4])])),
+    'entities[0].size');
+  });
+
+  it('decal con normal inválido (2 componentes)', () => {
+    throws(() =>
+      makeLevel((l) => (l.entities = [decal({ normal: [1, 0] }), entity('exit', 'exit1', [0, 0, 4])])),
+    'entities[0].normal');
+  });
+
+  it('decal sin image', () => {
+    throws(() =>
+      makeLevel((l) => {
+        const d = decal();
+        delete d.image;
+        l.entities = [d, entity('exit', 'exit1', [0, 0, 4])];
+      }),
+    'entities[0].image');
+  });
+
+  it('decal con image vacía', () => {
+    throws(() =>
+      makeLevel((l) => (l.entities = [decal({ image: '' }), entity('exit', 'exit1', [0, 0, 4])])),
+    'entities[0].image');
+  });
 });

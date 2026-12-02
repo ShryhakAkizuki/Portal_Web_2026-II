@@ -5,6 +5,10 @@ export const PORTAL_HEIGHT = 2.0;
 export const PORTAL_OFFSET = 0.01;
 export const PORTAL_ZONE_DEPTH = 1.0;
 export const PORTAL_RECURSION = 2;
+// Valor de referencia que el disco/borde del portal escribe en el stencil. Los
+// decals (grafitis) descartan sus píxeles donde el stencil es igual a este valor,
+// de modo que el hueco del portal nunca queda tapado por el grafiti.
+export const PORTAL_STENCIL_REF = 1;
 export const PLAYER = {
   radius: 0.3, halfHeight: 0.6,
   eyeOffset: 0.7,
@@ -82,8 +86,9 @@ export const AUDIO = {
   portalCross: 'audio/portal_cross.ogg',
   victory: 'audio/victory.ogg',
   death: 'audio/death.ogg',
-  ambient: 'audio/ambient_loop.ogg',
+  levelMusic: 'audio/level_music.ogg',
   menuMusic: 'audio/menu_music.ogg',
+  uiClick: 'audio/ui_click.ogg',
 } as const;
 
 // Volumen por tipo de sonido (0..1) y variación de tono (pitch) aleatoria.
@@ -138,8 +143,9 @@ export const AUDIO_GAIN_PORTAL_PLACE = 0.3; // colocar portal (suave, tras el l�
 export const PORTAL_PLACE_DELAY = 0.12; // s de retardo tras el disparo
 export const AUDIO_GAIN_VICTORY = 0.7; // transición al pasar de sala
 export const AUDIO_GAIN_DEATH = 0.7; // sonido de muerte
-export const AUDIO_GAIN_AMBIENT = 0.22; // dron de ambiente (loop de fondo)
+export const AUDIO_GAIN_LEVEL_MUSIC = 0.32; // música ambiental de los niveles (loop)
 export const AUDIO_GAIN_MENU_MUSIC = 0.4; // música del menú (loop)
+export const AUDIO_GAIN_UI_CLICK = 0.5; // clic de botones de la UI
 // Iluminación y sombras dinámicas. La luz direccional proyecta sombras con una
 // cámara ortográfica que cubre el área típica de un nivel.
 export const LIGHTING = {

@@ -156,7 +156,10 @@ export interface ButtonDef { type: 'button'; id: string; position: Vec3 }
 export interface DoorDef   { type: 'door';   id: string; position: Vec3; size: Vec3; opensOn: string[]; mode?: 'all' | 'any' }
 export interface ExitDef   { type: 'exit';   id: string; position: Vec3; size: Vec3 }
 export interface WaterDef  { type: 'water';  id: string; position: Vec3; size: Vec3 }
-export type EntityDef = CubeDef | ButtonDef | DoorDef | ExitDef | WaterDef;
+/** Calcomanía plana (grafiti) pegada a una pared. `size`=[ancho,alto], `normal`
+ * hacia la sala, `image` ruta relativa a public/. */
+export interface DecalDef  { type: 'decal'; id: string; position: Vec3; size: [number, number]; normal: Vec3; image: string }
+export type EntityDef = CubeDef | ButtonDef | DoorDef | ExitDef | WaterDef | DecalDef;
 export interface LevelData {
   id: string; name: string;
   /** Altura Y por debajo de la cual el jugador muere (caída al vacío/agua). */

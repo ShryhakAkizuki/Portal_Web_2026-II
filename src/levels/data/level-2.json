@@ -13,6 +13,7 @@
     { "id": "ceiling", "position": [0, 6, 0], "size": [16, 0.5, 18], "portalable": false, "surface": "ceiling" }
   ],
   "entities": [
+    { "type": "decal", "id": "graffiti", "position": [-7.74, 2.6, 2], "size": [3, 3], "normal": [1, 0, 0], "image": "textures/graffiti-1.png" },
     { "type": "cube", "id": "cube-1", "position": [-4, 1, 2] },
     { "type": "button", "id": "button-1", "position": [-4, 0.05, -2] },
     { "type": "door", "id": "door-1", "position": [3, 1.75, -4], "size": [2.5, 3.5, 0.5], "opensOn": ["button-1"], "mode": "any" },
