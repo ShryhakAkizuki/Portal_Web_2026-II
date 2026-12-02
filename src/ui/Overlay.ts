@@ -6,6 +6,7 @@ import {
   styleButton,
   styleLockedButton,
 } from './theme';
+import { playUiClick } from './uiSound';
 
 export interface OverlayButton {
   label: string;
@@ -107,7 +108,10 @@ export class Overlay {
       } else {
         // Alterna acentos azul/naranja como los dos portales si no se fuerza.
         styleButton(btn, b.variant ?? (i % 2 === 0 ? 'blue' : 'orange'));
-        btn.addEventListener('click', b.onClick);
+        btn.addEventListener('click', () => {
+          playUiClick();
+          b.onClick();
+        });
       }
       panel.appendChild(btn);
     });
