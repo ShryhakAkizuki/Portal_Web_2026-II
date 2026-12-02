@@ -13,8 +13,8 @@ Relacionado: [arquitectura.md](arquitectura.md) (capas, contratos y ADR),
 [portales.md](portales.md) (qué hace `portals.update` / `renderViews` por
 dentro), [glossario.md](glossario.md) (términos). Los detalles de
 `Player.preStep`, la gun y las props se documentan en
-`jugador-y-fisica.md` (en redacción); aquí solo se citan como consumidores
-del bucle.
+[jugador-y-fisica.md](jugador-y-fisica.md); aquí solo se citan como
+consumidores del bucle.
 
 Fuentes principales: [src/core/Game.ts](../src/core/Game.ts),
 [src/levels/Level.ts](../src/levels/Level.ts),

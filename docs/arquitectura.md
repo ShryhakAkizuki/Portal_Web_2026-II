@@ -583,8 +583,8 @@ funcional (fase 3). Los props de la fase 7 dependen del cruce de la fase 6.
 ### Bus de eventos tipado ([EventBus](../src/core/EventBus.ts))
 
 Pub/sus con el mapa de tipos [`GameEvents`](../src/types/contracts.ts:9).
-Detalles y la tabla completa de emisores/receptores irán en
-`bus-de-eventos.md` (documento pendiente, paso 6 de la documentación).
+Detalles y la tabla completa de emisores/receptores en
+[bus-de-eventos.md](bus-de-eventos.md).
 
 - **Protección por listener**: `emit` envuelve cada listener en `try/catch` y
   logs el error — un listener defectuoso no tumba al emisor ni a los demás

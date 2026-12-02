@@ -13,8 +13,8 @@ dentro), [portales.md](portales.md) (cómo usan `surfaceId` y `portalable`
 `HostWalls` y la colocación), [guia-desarrollo.md](guia-desarrollo.md) (estado
 provisional de `main.ts`, D5), [glossario.md](glossario.md) (términos). Los
 detalles de `Button`, `Door`, `Prop` y `ExitZone` se documentan en
-`jugador-y-fisica.md` (en redacción); aquí se tratan solo como productos de la
-fábrica.
+[jugador-y-fisica.md](jugador-y-fisica.md); aquí se tratan solo como productos
+de la fábrica.
 
 Fuentes principales: [src/levels/Level.ts](../src/levels/Level.ts),
 [src/levels/levelSchema.ts](../src/levels/levelSchema.ts),

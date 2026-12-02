@@ -11,8 +11,9 @@ actualiza su diagrama en el mismo PR.
 Relacionado: [arquitectura.md](arquitectura.md) (capas y contratos),
 [glossario.md](glossario.md) (términos),
 [bucle-principal.md](bucle-principal.md) (orden del frame). La portal gun —el
-disparador de la colocación— se documenta en `jugador-y-fisica.md`
-(en redacción); aquí solo se usa como punto de partida del flujo P1.
+disparador de la colocación— se documenta en
+[jugador-y-fisica.md](jugador-y-fisica.md); aquí solo se usa como punto de
+partida del flujo P1.
 
 Fuentes principales: [src/systems/PortalSystem.ts](../src/systems/PortalSystem.ts),
 [src/systems/portalViews.ts](../src/systems/portalViews.ts),
