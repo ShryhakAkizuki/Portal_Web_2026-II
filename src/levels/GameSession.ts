@@ -3,6 +3,7 @@ import { PortalGun } from '../gameplay/PortalGun';
 import { PropHolder } from '../gameplay/PropHolder';
 import { FootstepController } from '../gameplay/FootstepController';
 import { unlockLevel } from '../core/Storage';
+import { quoteForLevel } from './levelQuotes';
 import type {
   IEventBus,
   IInput,
@@ -24,6 +25,14 @@ export interface GameSessionDeps {
   portals: IPortalSystem;
   audio: AudioSystem;
   router: Router;
+  /**
+   * Transición visual entre niveles (cortina que cierra/abre con una frase y un
+   * diálogo de carga). Recibe el cambio de nivel como callback a ejecutar con la
+   * pantalla ya cerrada, la frase del nivel destino y su índice (0-based, para
+   * el audio de diálogo). Opcional: sin ella (p. ej. en tests) el cambio es
+   * inmediato, sin animación.
+   */
+  transition?: (onClosed: () => void, caption: string, levelIndex: number) => void;
 }
 
 /**
@@ -158,14 +167,26 @@ export class GameSession implements Scene {
     this.advancing = false;
     const next = this.index + 1;
     if (next >= this.levels.length) {
+      // Limpiar portales/huecos ANTES de descargar (cuerpos anfitriones vivos),
+      // igual que en exit()/loadLevel(), para no dejar referencias colgantes.
+      this.deps.portals.clear();
       this.current?.exit();
       this.current = null;
       this.deps.router.showVictory();
       return;
     }
-    this.index = next;
-    unlockLevel(this.index); // guarda el progreso al llegar a un nivel nuevo
-    this.loadLevel(this.index);
+    // Carga del siguiente nivel oculta tras la cortina: el intercambio ocurre
+    // con la pantalla cerrada. Sin `transition` (tests) el cambio es inmediato.
+    const swap = (): void => {
+      this.index = next;
+      unlockLevel(this.index); // guarda el progreso al llegar a un nivel nuevo
+      this.loadLevel(this.index);
+    };
+    if (this.deps.transition !== undefined) {
+      this.deps.transition(swap, quoteForLevel(this.levels[next].id), next);
+    } else {
+      swap();
+    }
   }
 
   private loadLevel(i: number): void {

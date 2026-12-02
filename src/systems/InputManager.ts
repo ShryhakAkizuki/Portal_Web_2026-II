@@ -77,7 +77,19 @@ export class InputManager implements IInput {
   }
 
   lockPointer(): void {
-    this.host.canvas.requestPointerLock();
+    // En algunos navegadores requestPointerLock devuelve una Promise que puede
+    // rechazar (p. ej. WrongDocumentError en previews dentro de un iframe). Lo
+    // envolvemos para que ese rechazo no ensucie la consola ni corte flujos.
+    try {
+      const r = (this.host.canvas as { requestPointerLock(): unknown }).requestPointerLock();
+      if (r !== undefined && typeof (r as Promise<void>).catch === 'function') {
+        (r as Promise<void>).catch(() => {
+          /* pointer lock no disponible en este contexto */
+        });
+      }
+    } catch {
+      /* contexto sin pointer lock válido */
+    }
   }
 
   endStep(): void {
