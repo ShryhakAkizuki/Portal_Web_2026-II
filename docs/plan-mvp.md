@@ -454,3 +454,225 @@ npm run dev        # servidor de desarrollo (http://localhost:5173)
 npm run build      # build de producción en dist/
 npm run preview    # sirve el build localmente
 ```
+
+---
+
+## 8. Documentación técnica del proyecto (cómo funciona en detalle)
+
+Esta sección describe el **estado real implementado**, sus mecánicas y detalles. Es la
+referencia para entender el proyecto tal como está, complementando el plan de las
+secciones anteriores.
+
+### 8.1 Arranque y bucle de juego
+
+- **Punto de entrada** (`src/main.ts`): obtiene el `<canvas id="game">`, crea el
+  `Renderer` (Three.js), inicializa Rapier (`PhysicsWorld.create()` es `async` porque
+  carga el WASM), el `InputManager`, el `EventBus`, el `PortalSystem` y el
+  `AudioSystem`; registra los tipos de entidad (`registerAll()`), engancha el
+  `resize`, y en el **primer clic** sobre el canvas captura el puntero y desbloquea el
+  audio (política de autoplay de los navegadores). Finalmente construye `App` y llama
+  `app.start()`.
+- **`App` (`src/core/App.ts`)** implementa el `Router` (navegación entre pantallas) y
+  posee el `SceneManager` y el `Game` loop. Conmuta entre menú, créditos, selector,
+  ajustes, juego, victoria; gestiona pausa y muerte como overlays sobre el juego.
+- **Game loop (`src/core/Game.ts`)**: paso fijo a **60 Hz** (`FIXED_STEP = 1/60`) con
+  acumulador y `MAX_FRAME_TIME = 0.25` para evitar la "espiral de la muerte". La
+  simulación (`update(dt)`) avanza en pasos constantes; el render recibe un factor de
+  interpolación `alpha ∈ [0,1)` para suavizar entre pasos. Un flag `paused` detiene el
+  `update` (se usa en muerte, pausa y durante la cortina de transición de nivel).
+
+### 8.2 Núcleo
+
+- **`EventBus`** (`src/core/EventBus.ts`): publicar/suscribir tipado. Los eventos
+  (`src/types/contracts.ts → GameEvents`) son el único canal de comunicación de
+  gameplay (nunca datos por fotograma):
+  `gun:fired`, `portal:placed`, `portal:crossed`, `button:pressed`, `button:released`,
+  `door:changed`, `prop:grabbed`, `prop:released`, `prop:impact`, `level:completed`,
+  `player:died`. Un listener que lanza no rompe a los demás (se captura y se registra).
+- **`SceneManager`**: estados con ciclo de vida `enter / update / render / exit`. El
+  cambio de escena descarga la anterior por completo.
+- **`AssetLoader`**: carga con caché (preparado para glTF de niveles/modelos).
+- **`Storage`** (`src/core/Storage.ts`): persistencia en `localStorage` con degradación
+  segura (si no hay almacenamiento, no lanza). Guarda:
+  - **Progreso**: `portal.progress.maxLevel` = índice (0-based) del nivel más alto
+    desbloqueado (`unlockLevel` nunca retrocede).
+  - **Ajustes**: `portal.settings` = `{ sensitivity (0.2–3), fov (60–110), volume (0–1) }`,
+    validados y recortados al cargar.
+
+### 8.3 Sistemas
+
+- **Render (`src/systems/Renderer.ts`)**: fachada de Three.js. `WebGLRenderer` con
+  `outputColorSpace = sRGB`, `toneMapping = ACESFilmic`. **Sombras** dinámicas
+  (`PCFSoftShadowMap`, mapa 2048, luz direccional con cámara ortográfica). **Bloom**
+  (`UnrealBloomPass` vía `EffectComposer`) en el pase final a pantalla; su render target
+  tiene `stencilBuffer: true` (necesario para los grafitis, ver 8.7). Capas de render
+  (`LAYER_*`): el **viewmodel** (pistola) solo lo ve la cámara principal; el **avatar**
+  del jugador solo lo ven las cámaras de portal (en primera persona no te ves a ti, pero
+  sí al mirar por un portal).
+- **Física (`src/systems/PhysicsWorld.ts`)**: fachada de Rapier (un solo hilo, WASM
+  incrustado). Gravedad `y = -9.81`, timestep fijo. Expone crear cuerpos (fixed /
+  dynamic / kinematic), raycast, `moveCharacter` (controlador de personaje kinemático
+  con autostep 0.3, snap-to-ground 0.2, deslizamiento en pendientes hasta 50°),
+  overlaps de sensores, `setPose`, `setVelocity`, `setGravityScale` y
+  `setCollisionFilter`. Mantiene un mapa `collider.handle → PhysicsBody`.
+  **Grupos de colisión** (`GROUPS`): WORLD, PLAYER, PROP, SENSOR.
+  `setBodyEnabled`/`setCollisionFilter` validan que el cuerpo siga vivo antes de tocar
+  Rapier (evita un crash `unreachable` al descargar el nivel).
+- **Entrada (`src/systems/InputManager.ts`)**: teclado + ratón con **Pointer Lock**.
+  Controles: **WASD / flechas** mover, **Espacio** saltar, **E** interactuar
+  (agarrar/soltar cubo), **clic izquierdo** portal azul, **clic derecho** portal
+  naranja, **Esc** pausa (libera el puntero). El movimiento del ratón se acumula y se
+  consume una vez por fotograma.
+
+### 8.4 Jugador (FPS) y movimiento
+
+`src/gameplay/Player.ts`. Cápsula **kinemática** (`radius 0.3`, `halfHeight 0.6` →
+1.8 m de alto). Parámetros en `config.ts → PLAYER`:
+
+- `walkSpeed = 5`, `jumpSpeed = 5`, `gravity = -9.81`, `maxPitch ≈ 1.553` rad (±89°),
+  `eyeOffset = 0.7` (altura de los ojos sobre el centro del cuerpo).
+- **Movimiento**: en `preStep(dt)` se calcula la velocidad horizontal deseada según el
+  input y el yaw; la vertical acumula gravedad. El salto solo actúa si `grounded`.
+- **Control en el aire (fling)**: si la velocidad horizontal **supera `walkSpeed` y el
+  jugador está en el aire** (viene de un impulso por portales), el momento horizontal
+  **se conserva** y el input solo lo ajusta poco a poco (`airControl = 2.5`), sin
+  frenarlo ni capearlo. En suelo o a velocidad de caminar, el input fija la velocidad
+  directamente (responsivo). Esto es lo que hace posible el "fling" del nivel 5.
+- La cámara se interpola entre la pose previa y la actual con `alpha` (render suave).
+
+### 8.5 Sistema de portales
+
+`src/systems/PortalSystem.ts` + `HostWalls`, `PortalViews`, `PortalVisual`,
+`PortalClones` y la matemática en `src/math/portalMath.ts` / `faceMath.ts`.
+
+- **Colocación** (`place`): el `PortalGun` lanza un raycast; si impacta una superficie
+  **portalable**, se calcula la cara (normal → eje), se ajusta el rectángulo del portal
+  dentro de la cara (`fitPortalOnFace`), y se valida que no se salga ni se solape con el
+  otro portal. Tamaño: `PORTAL_WIDTH = 1.8`, `PORTAL_HEIGHT = 2.0`. El portal se separa
+  `PORTAL_OFFSET = 0.01` de la pared hacia la sala.
+- **Vista a través** (`PortalViews`): se renderiza la escena desde una **cámara virtual**
+  a una textura (render target) que se aplica al disco del portal. Transformación:
+  `M_virtual = M_destino · Rot180_Y · inverse(M_origen) · M_cámara`. Se usa una
+  **proyección oblicua** (near plane en el plano del portal) para no mostrar geometría
+  detrás. **Recursión** `PORTAL_RECURSION = 2` (ping-pong de dos render targets por
+  color).
+- **Cruce** (`update`): se detecta cuando una entidad seguida (`tracked`) cambia de
+  lado del plano del portal entre dos pasos (signo de la distancia con signo) dentro del
+  rectángulo. Al cruzar (`teleport`) se transforma posición, orientación y **velocidad**
+  por la matriz relativa (conserva el momento). El jugador, además, reorienta yaw/pitch.
+  Un cuerpo recién cruzado queda marcado para no re-disparar el cruce.
+- **Colisión a través del portal** (`HostWalls`): Rapier no soporta portales de forma
+  nativa. Cuando hay un portal en una pared, se **desactiva** la pared anfitriona
+  (`original`) y se reconstruye con piezas recortadas alrededor del hueco del portal
+  (`subtractHoles`), de modo que el agujero es físicamente atravesable y el resto sigue
+  siendo sólido. Al quitar el portal se restaura la pared. Al descargar el nivel,
+  `PortalSystem.clear()` libera estos registros **antes** de borrar los cuerpos
+  (`HostWalls.reset()`), evitando referencias colgantes.
+- **Clones** (`PortalClones`): el objeto que está cruzando se muestra parcialmente a
+  ambos lados.
+
+### 8.6 Props, mecanismos y salida
+
+- **Cubo (`Prop.ts`)**: cuerpo dinámico (0.6 m, CCD activo). Al **agarrar** (`grab`) se
+  le quita la gravedad (`gravityScale = 0`) y **deja de colisionar con el jugador**
+  (filtro de colisión sin el grupo PLAYER) para que no se detecte como suelo (si no, se
+  podría "escalar" el cubo que llevas y volar). Al **soltar** (`release`) se restauran
+  gravedad y colisión, y se limita la velocidad de salida a 10 m/s. El cubo cruza
+  portales conservando el momento y emite `prop:impact` (con fuerza) al golpear, para el
+  sonido.
+- **Agarre (`PropHolder.ts`)**: el cubo sostenido sigue un punto a `HOLD_DISTANCE = 1.5`
+  delante de la cámara (seguimiento por velocidad, con rigidez y tope). Se suelta solo
+  si se aleja demasiado (`STUCK_DISTANCE = 3`). Al mirar muy hacia abajo, la dirección y
+  la altura del punto de agarre se **limitan** para que el cubo nunca quede metido bajo
+  los pies del jugador (si no, lo empujaría y lo sacaría del mapa). Tras cruzar un
+  portal, el agarre se resincroniza en vez de soltar.
+- **Botón (`Button.ts`)**: sensor de presión; se activa mientras el **jugador o un
+  prop** está encima y se **desactiva al salir** (momentáneo). Emite `button:pressed` /
+  `button:released` y baja la placa visualmente.
+- **Puerta (`Door.ts`)** + **`Mechanism`**: escucha los botones de su `opensOn`. Modo
+  `any` (abre si **algún** botón está pulsado) o `all` (requiere **todos**). Emite
+  `door:changed`. Como el botón es momentáneo, para dejar una puerta abierta de forma
+  permanente se coloca un **cubo** encima del botón (patrón del nivel 5).
+- **Salida (`ExitZone.ts`)**: sensor; cuando el **jugador** (no un cubo) entra, emite
+  `level:completed` una sola vez. Visualmente es un reactor: núcleo cúbico emisivo
+  giratorio (destaca con el bloom).
+- **Agua tóxica (`WaterZone`)** / **plano de muerte**: caer bajo `killY` (o tocar el
+  agua) emite `player:died` → pantalla de muerte → reintentar reinicia el nivel.
+
+### 8.7 Texturas procedurales
+
+`src/systems/textures/*`. Todo generado por código (CanvasTexture + ruido fBm
+tileable), sin imágenes externas salvo los grafitis:
+
+- **Ruido** (`noise.ts`): valor-ruido tileable, **fBm** por octavas, PRNG determinista
+  (misma semilla → misma textura), helpers de normal map y de mapas de datos
+  (roughness), micro-pitting (poros) y juntas de panel.
+- **Paredes (`wall.ts`)**: un **panel cuadrado por tile** (la repetición se ajusta a las
+  dos dimensiones mayores de cada pared para que los paneles no se estiren). Albedo con
+  mottling tonal + grano + micro-poros + junta; **normal map** (relieve de grano +
+  juntas) y **roughness map** (juntas/poros más mate que el panel). Las superficies
+  **portalables** llevan junta azul; las no portalables, junta oscura. PBR por
+  superficie (`MeshStandardMaterial`).
+- Techo, cubo, puerta y agua tienen su generador propio.
+
+### 8.8 Niveles (datos)
+
+`src/levels/`. Un nivel es un **JSON** validado por `levelSchema.ts`. Campos:
+
+- `id`, `name`, `spawn { position, yaw }`, `killY?` (plano de muerte).
+- `geometry[]`: cajas con `position` (centro), `size` (dimensiones completas),
+  `portalable` (bool) y `surface?` (`"ceiling"`). Un bloque **no portalable** sobre la
+  puerta (dintel) impide poner un portal directo a la salida.
+- `entities[]` (tipos: `cube`, `button`, `door`, `exit`, `water`, `decal`). `door` tiene
+  `opensOn[]` (ids de botones) y `mode` (`any`/`all`); `exit` y `water` tienen `size`;
+  `decal` (grafiti) tiene `size [w,h]`, `normal` e `image`.
+- El `entityFactory` + `registerAll` crean cada entidad desde su `type` (patrón
+  factory + registro): añadir un nivel no requiere tocar código.
+- **`GameSession`** encadena los 5 niveles: carga uno, le inyecta los controladores del
+  jugador (PortalGun, PropHolder, FootstepController) y, al recibir `level:completed`,
+  avanza; tras el último, muestra victoria. Cada nivel se recrea limpio al avanzar.
+- **Campaña (5 niveles)**: 01 primer portal · 02 cubo y botón · 03 reubicar con portales
+  · 04 impulso y doble puerta · 05 impulso (fling con cubo). El nivel 5: el jugador cae
+  por un foso con **suelo portalable en el fondo** y, con el momento conservado, sale
+  disparado para llegar a la repisa alta donde deja el **cubo sobre el botón**, lo que
+  mantiene la puerta abierta hacia la salida.
+
+### 8.9 UI, transiciones y audio
+
+- **Pantallas**: menú (con escena 3D de fondo del personaje disparando), créditos,
+  selector de niveles (con progreso), ajustes (sensibilidad/FOV/volumen), pausa,
+  victoria y muerte. Todas con la estética del juego (textura de hormigón procedural,
+  tipografía monoespaciada, placas metálicas, acentos azul/naranja).
+- **HUD (`Hud.ts`)**: mira e indicadores del estado de cada portal.
+- **Cortina de transición (`LevelTransition.ts`)**: dos hojas metálicas que cierran
+  horizontalmente, muestran una **frase por nivel** (`levelQuotes.ts`) con efecto de
+  **máquina de escribir**, reproducen el **diálogo de voz** del nivel, y **no abren ni
+  devuelven el foco al juego hasta que el audio termina**. La carga pesada del nivel
+  ocurre con la cortina cerrada (oculta); la apertura se re-ancla al reloj tras la carga
+  para abrir de forma suave. Se usa al pulsar Jugar y entre niveles.
+- **Audio (`AudioSystem.ts`)**: Web Audio API, sin librerías. SFX (láser, pasos,
+  impactos del cubo, puerta, portal, salto/aterrizaje), loops (zumbido del cubo
+  sostenido), música de menú y de nivel, clic de UI y **diálogos de voz** por nivel y de
+  victoria. Todo se dispara por eventos del bus o por llamadas de la UI. Política de
+  autoplay: el contexto se reanuda con el primer gesto del usuario.
+
+### 8.10 Pruebas
+
+El proyecto tiene una batería de pruebas unitarias (Vitest, entorno `node`): matemática
+de portales (transformación de cámara, cruce, proyección oblicua), física (character
+controller, overlaps, host walls), gameplay (jugador, props, agarre, botón, puerta,
+salida, cruce por portales), niveles (esquema y validación de los 5 niveles),
+transición de nivel y texturas. Las texturas y el audio degradan a `null` sin DOM para
+no romper las pruebas headless.
+
+### 8.11 Controles (resumen)
+
+| Acción | Tecla / ratón |
+|---|---|
+| Mover | W A S D / flechas |
+| Saltar | Espacio |
+| Mirar | Ratón (Pointer Lock) |
+| Agarrar / soltar cubo | E |
+| Portal azul | Clic izquierdo |
+| Portal naranja | Clic derecho |
+| Pausa | Esc |
