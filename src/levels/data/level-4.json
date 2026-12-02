@@ -11,6 +11,7 @@
     { "id": "wall-right", "position": [10, 3.5, 0], "size": [0.5, 9, 20], "portalable": true },
     { "id": "gate-left", "position": [-4.75, 3.5, -8.5], "size": [10.5, 9, 0.5], "portalable": true },
     { "id": "gate-right", "position": [6.75, 3.5, -8.5], "size": [6.5, 9, 0.5], "portalable": true },
+    { "id": "lintel", "position": [2, 6.25, -8.5], "size": [3, 3.5, 0.5], "portalable": false },
     { "id": "cell-left", "position": [0.25, 3.5, -9.25], "size": [0.5, 9, 1.5], "portalable": false },
     { "id": "cell-right", "position": [3.75, 3.5, -9.25], "size": [0.5, 9, 1.5], "portalable": false },
     { "id": "ceiling", "position": [0, 8, 0], "size": [20, 0.5, 20], "portalable": false, "surface": "ceiling" }

@@ -10,6 +10,7 @@
     { "id": "wall-right", "position": [8, 2.5, 0], "size": [0.5, 7, 18], "portalable": true },
     { "id": "gate-left", "position": [-3.125, 2.5, -4], "size": [9.25, 7, 0.5], "portalable": true },
     { "id": "gate-right", "position": [6.125, 2.5, -4], "size": [3.75, 7, 0.5], "portalable": true },
+    { "id": "lintel", "position": [3, 4.75, -4], "size": [2.5, 2.5, 0.5], "portalable": false },
     { "id": "ceiling", "position": [0, 6, 0], "size": [16, 0.5, 18], "portalable": false, "surface": "ceiling" }
   ],
   "entities": [
