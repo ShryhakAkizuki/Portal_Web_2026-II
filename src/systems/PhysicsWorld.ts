@@ -199,6 +199,16 @@ export class PhysicsWorld implements IPhysicsWorld {
     body.rb.setGravityScale(scale, true);
   }
 
+  /**
+   * Cambia los grupos de colisión del cuerpo (membership + filtro). Útil para
+   * hacer que un cubo SOSTENIDO no colisione con el jugador (así no se detecta
+   * como suelo ni permite "escalarlo" saltando). `filter` es la máscara de
+   * grupos con los que SÍ colisiona.
+   */
+  setCollisionFilter(body: PhysicsBody, membership: number, filter: number): void {
+    body.collider.setCollisionGroups(interactionGroups(membership, filter));
+  }
+
   getBoxBounds(body: PhysicsBody): { min: Vec3; max: Vec3 } | null {
     const shape = body.collider.shape;
     if (!(shape instanceof RAPIER.Cuboid)) return null;

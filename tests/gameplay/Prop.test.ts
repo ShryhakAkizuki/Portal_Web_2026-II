@@ -6,6 +6,7 @@ import { PhysicsWorld } from '../../src/systems/PhysicsWorld';
 import { Prop } from '../../src/gameplay/Prop';
 import type { EntityDeps } from '../../src/gameplay/Entity';
 import type { IPlayer, IRenderer, Vec3 } from '../../src/types/contracts';
+import { GROUPS } from '../../src/config';
 
 const FAKE_PLAYER = {} as IPlayer;
 
@@ -56,6 +57,20 @@ describe('Prop (T27)', () => {
     expect(p.held).toBe(true);
     expect(p.body!.rb.gravityScale()).toBe(0);
     expect(grabbed).toEqual(['cubo-1']);
+  });
+
+  it('grab: el cubo deja de colisionar con el jugador (no es "suelo" al sostenerlo)', () => {
+    const p = make();
+    p.grab(FAKE_PLAYER);
+    // El filtro de colisión (16 bits bajos) ya no incluye el grupo PLAYER.
+    const groups = p.body!.collider.collisionGroups();
+    const filter = groups & 0xffff;
+    expect(filter & GROUPS.PLAYER).toBe(0); // no colisiona con el jugador
+    expect(filter & GROUPS.WORLD).toBe(GROUPS.WORLD); // sí con el mundo
+
+    p.release();
+    const after = p.body!.collider.collisionGroups() & 0xffff;
+    expect(after & GROUPS.PLAYER).toBe(GROUPS.PLAYER); // vuelve a ser sólido
   });
 
   it('release: held false, gravityScale 1, velocidad limitada a 10 m/s y evento prop:released', () => {

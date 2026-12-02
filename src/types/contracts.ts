@@ -90,6 +90,7 @@ export interface IPhysicsWorld {
   getVelocity(body: PhysicsBody): { linear: Vec3; angular: Vec3 };
   setVelocity(body: PhysicsBody, linear: Vec3, angular?: Vec3): void;
   setGravityScale(body: PhysicsBody, scale: number): void;
+  setCollisionFilter(body: PhysicsBody, membership: number, filter: number): void;
   getBoxBounds(body: PhysicsBody): { min: Vec3; max: Vec3 } | null;
   queryOverlaps(sensor: PhysicsBody): PhysicsBody[];
   setBodyEnabled(body: PhysicsBody, enabled: boolean): void;

@@ -1,8 +1,12 @@
 import { BoxGeometry, Mesh, MeshStandardMaterial } from 'three';
 import { BaseEntity, type EntityDeps } from './Entity';
 import { makeCrateTexture } from '../systems/textures';
-import { PROP_IMPACT } from '../config';
+import { ALL_GROUPS, GROUPS, PROP_IMPACT } from '../config';
 import type { IEventBus, IPlayer, IProp, Vec3 } from '../types/contracts';
+
+// Mientras se sostiene, el cubo colisiona con todo MENOS con el jugador, para que
+// no se detecte como suelo (ni permita saltar sobre él para "volar").
+const PROP_FILTER_HELD = ALL_GROUPS & ~GROUPS.PLAYER;
 
 const RELEASE_SPEED_LIMIT = 10;
 
@@ -118,6 +122,8 @@ export class Prop extends BaseEntity implements IProp {
     this.held = true;
     if (this.body) {
       this.deps.physics.setGravityScale(this.body, 0);
+      // El cubo sostenido deja de colisionar con el jugador (no es "suelo").
+      this.deps.physics.setCollisionFilter(this.body, GROUPS.PROP, PROP_FILTER_HELD);
     }
     this.bus.emit('prop:grabbed', { id: this.id });
   }
@@ -126,6 +132,8 @@ export class Prop extends BaseEntity implements IProp {
     this.held = false;
     if (this.body) {
       this.deps.physics.setGravityScale(this.body, 1);
+      // Restaura la colisión completa (vuelve a ser sólido para el jugador).
+      this.deps.physics.setCollisionFilter(this.body, GROUPS.PROP, ALL_GROUPS);
       const { linear } = this.deps.physics.getVelocity(this.body);
       const speed = Math.hypot(linear[0], linear[1], linear[2]);
       if (speed > RELEASE_SPEED_LIMIT) {
