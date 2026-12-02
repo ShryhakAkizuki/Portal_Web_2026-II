@@ -89,6 +89,16 @@ export const AUDIO = {
   levelMusic: 'audio/level_music.ogg',
   menuMusic: 'audio/menu_music.ogg',
   uiClick: 'audio/ui_click.ogg',
+  // Diálogos de la cortina de carga (uno por nivel, índice 0 = nivel 1) y el de
+  // victoria. Voz narrada que acompaña la frase escrita.
+  dialogs: [
+    'audio/dialog_1.ogg',
+    'audio/dialog_2.ogg',
+    'audio/dialog_3.ogg',
+    'audio/dialog_4.ogg',
+    'audio/dialog_5.ogg',
+  ],
+  dialogWin: 'audio/dialog_win.ogg',
 } as const;
 
 // Volumen por tipo de sonido (0..1) y variación de tono (pitch) aleatoria.
@@ -146,6 +156,7 @@ export const AUDIO_GAIN_DEATH = 0.7; // sonido de muerte
 export const AUDIO_GAIN_LEVEL_MUSIC = 0.32; // música ambiental de los niveles (loop)
 export const AUDIO_GAIN_MENU_MUSIC = 0.4; // música del menú (loop)
 export const AUDIO_GAIN_UI_CLICK = 0.5; // clic de botones de la UI
+export const AUDIO_GAIN_DIALOG = 0.95; // voz de los diálogos (cortina/victoria)
 // Iluminación y sombras dinámicas. La luz direccional proyecta sombras con una
 // cámara ortográfica que cubre el área típica de un nivel.
 export const LIGHTING = {

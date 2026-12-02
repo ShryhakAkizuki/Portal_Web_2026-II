@@ -5,6 +5,7 @@ import {
   AUDIO_GAIN_DEATH,
   AUDIO_GAIN_MENU_MUSIC,
   AUDIO_GAIN_UI_CLICK,
+  AUDIO_GAIN_DIALOG,
   AUDIO_GAIN_DOOR,
   AUDIO_GAIN_IMPACT,
   AUDIO_GAIN_PORTAL,
@@ -45,6 +46,9 @@ export class AudioSystem {
   private levelMusicSource: AudioBufferSourceNode | null = null;
   private menuSource: AudioBufferSourceNode | null = null;
 
+  // Diálogo (voz) en curso, para poder cortarlo antes de lanzar otro.
+  private dialogSource: AudioBufferSourceNode | null = null;
+
   constructor(private readonly bus: IEventBus) {
     this.ctx = new AudioContext();
     this.master = this.ctx.createGain();
@@ -68,6 +72,8 @@ export class AudioSystem {
       AUDIO.levelMusic,
       AUDIO.menuMusic,
       AUDIO.uiClick,
+      ...AUDIO.dialogs,
+      AUDIO.dialogWin,
     ];
     await Promise.all(urls.map((url) => this.acquire(url)));
     this.ready = true;
@@ -158,6 +164,62 @@ export class AudioSystem {
   /** Clic de un botón de la UI. */
   playUiClick(): void {
     this.playOneShot(AUDIO.uiClick, AUDIO_GAIN_UI_CLICK);
+  }
+
+  /**
+   * Diálogo (voz) de la cortina de carga del nivel `index` (0 = nivel 1). Corta
+   * cualquier diálogo anterior para que no se solapen al encadenar niveles.
+   */
+  playDialog(index: number): void {
+    const url = AUDIO.dialogs[index];
+    if (url === undefined) {
+      return;
+    }
+    this.playDialogClip(url);
+  }
+
+  /** Diálogo de victoria (al terminar la campaña). */
+  playDialogWin(): void {
+    this.playDialogClip(AUDIO.dialogWin);
+  }
+
+  /** Detiene el diálogo en curso (si lo hay). */
+  stopDialog(): void {
+    if (this.dialogSource === null) {
+      return;
+    }
+    try {
+      this.dialogSource.stop();
+    } catch {
+      /* ya detenido */
+    }
+    this.dialogSource = null;
+  }
+
+  private playDialogClip(url: string): void {
+    if (!this.ready) {
+      return;
+    }
+    const buffer = this.buffers.get(url);
+    if (buffer === undefined) {
+      return;
+    }
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
+    this.stopDialog(); // no solapar voces
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    const g = this.ctx.createGain();
+    g.gain.value = AUDIO_GAIN_DIALOG;
+    src.connect(g).connect(this.master);
+    src.onended = (): void => {
+      if (this.dialogSource === src) {
+        this.dialogSource = null;
+      }
+    };
+    src.start();
+    this.dialogSource = src;
   }
 
   /** Arranca la música ambiental de los niveles en bucle (idempotente). */
@@ -263,6 +325,7 @@ export class AudioSystem {
     this.stopHold();
     this.stopLevelMusic();
     this.stopMenuMusic();
+    this.stopDialog();
     void this.ctx.close();
   }
 
