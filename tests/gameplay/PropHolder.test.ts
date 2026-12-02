@@ -224,4 +224,20 @@ describe('PropHolder (T30)', () => {
     expect(d).toBeLessThan(0.2);
     expect(p[0]).toBeGreaterThan(1);
   });
+
+  it('mirando al suelo el cubo NO queda bajo los pies (no empuja al jugador fuera del mapa)', () => {
+    frame('interact');
+    // Mira casi en vertical hacia abajo.
+    player.dir = [0, -1, 0];
+    for (let i = 0; i < 90; i++) frame();
+
+    // Pies del jugador: centro del cuerpo (0.9) − (halfHeight 0.6 + radius 0.3) = 0.
+    const feetY = pw.getPose(player.body!).position[1] - 0.9;
+    const p = cubePos();
+    // El cubo se mantiene por encima de los pies (no se mete en el suelo bajo
+    // el jugador), con holgura, aunque se mire totalmente hacia abajo.
+    expect(p[1]).toBeGreaterThan(feetY + 0.3);
+    // Y no se aleja en horizontal (sigue sostenido, no se dispara).
+    expect(Math.hypot(p[0] - player.eyePosition[0], p[2] - player.eyePosition[2])).toBeLessThan(HOLD_DISTANCE + 0.1);
+  });
 });

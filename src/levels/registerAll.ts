@@ -2,6 +2,7 @@ import { Button } from '../gameplay/Button';
 import { Door } from '../gameplay/Door';
 import { ExitZone } from '../gameplay/ExitZone';
 import { WaterZone } from '../gameplay/WaterZone';
+import { Decal } from '../gameplay/Decal';
 import { Prop } from '../gameplay/Prop';
 import { registerBuilder } from './entityFactory';
 import type { LevelDeps } from '../types/contracts';
@@ -47,5 +48,12 @@ export function registerAll(): void {
       throw new Error(`Builder de "water" recibió def de tipo "${def.type}"`);
     }
     return new WaterZone(def, deps, ctx.levelId);
+  });
+
+  registerBuilder('decal', (def, deps) => {
+    if (def.type !== 'decal') {
+      throw new Error(`Builder de "decal" recibió def de tipo "${def.type}"`);
+    }
+    return new Decal(def, deps);
   });
 }

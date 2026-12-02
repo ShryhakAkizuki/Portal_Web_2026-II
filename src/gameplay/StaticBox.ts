@@ -6,6 +6,7 @@ import {
   makeCeilingTexture,
   makePanelTexture,
   makeWallNormal,
+  makeWallRoughness,
 } from '../systems/textures';
 import type { BoxDef } from '../types/contracts';
 
@@ -31,17 +32,35 @@ export class StaticBox extends BaseEntity {
       ? makeCeilingTexture(256, seed)
       : makePanelTexture(def.portalable, 256, seed);
     const normalMap = isCeiling ? makeCeilingNormal(256, seed) : makeWallNormal(256, seed);
-    // Repetición: techo grueso (1 tile ~10 u), paredes ~1 cada 3 u. El normal
-    // map comparte la misma repetición que el albedo.
-    const rx = isCeiling ? Math.max(1, Math.round(w / 10)) : Math.max(1, Math.round(w / 3));
-    const ry = isCeiling
-      ? Math.max(1, Math.round(d / 10))
-      : Math.max(1, Math.round(Math.max(h, d) / 3));
-    if (map !== null) {
-      map.repeat.set(rx, ry);
+    // Mapa de rugosidad procedural (solo paredes): varía el brillo entre panel
+    // (algo liso) y juntas/poros (mate). El techo usa rugosidad uniforme.
+    const roughnessMap = isCeiling ? null : makeWallRoughness(def.portalable, 256, seed);
+    // Repetición para paneles CUADRADOS (un tile = un panel de ~`tile` u). En una
+    // BoxGeometry, el eje fino es el grosor de la pared (su normal) y la cara
+    // visible la forman los otros dos ejes. En three.js, las UV de cada cara
+    // mapean a ejes del mundo concretos, así que elegimos repeat según qué eje
+    // es U y cuál V en la cara visible, evitando que los paneles se estiren en
+    // bandas en paredes largas y bajas. El techo usa un tile mayor.
+    const tile = isCeiling ? 10 : 2.5;
+    const rep = (worldLen: number): number => Math.max(1, Math.round(worldLen / tile));
+    // Eje fino = normal de la pared/suelo. U/V por cara (convención BoxGeometry):
+    //  - fino Z (pared frontal/trasera): cara ±Z → U=X, V=Y
+    //  - fino X (pared lateral):        cara ±X → U=Z, V=Y
+    //  - fino Y (suelo/techo):          cara ±Y → U=X, V=Z
+    let rx: number;
+    let ry: number;
+    if (d <= w && d <= h) {
+      rx = rep(w);
+      ry = rep(h);
+    } else if (w <= h && w <= d) {
+      rx = rep(d);
+      ry = rep(h);
+    } else {
+      rx = rep(w);
+      ry = rep(d);
     }
-    if (normalMap !== null) {
-      normalMap.repeat.set(rx, ry);
+    for (const t of [map, normalMap, roughnessMap]) {
+      if (t !== null) t.repeat.set(rx, ry);
     }
     // Color de respaldo (sin textura): hormigón gris para pared no portable y
     // techo, panel claro para portable.
@@ -54,7 +73,9 @@ export class StaticBox extends BaseEntity {
       color: map !== null ? 0xffffff : fallback,
       map,
       normalMap,
-      normalScale: new Vector2(isCeiling ? 0.8 : 0.6, isCeiling ? 0.8 : 0.6),
+      // El roughnessMap (si existe) modula la rugosidad base por píxel.
+      roughnessMap,
+      normalScale: new Vector2(isCeiling ? 0.8 : 1.2, isCeiling ? 0.8 : 1.2),
       roughness,
       metalness,
     });

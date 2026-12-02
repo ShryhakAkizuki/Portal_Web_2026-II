@@ -2,6 +2,7 @@ import { UiScene, type UiEnv } from './UiScene';
 import type { OverlayOptions } from './Overlay';
 import type { Router } from './Router';
 import { UI_COLORS } from './theme';
+import { playUiClick } from './uiSound';
 import { loadSettings, saveSettings, type Settings } from '../core/Storage';
 
 export interface SettingsHandlers {
@@ -84,6 +85,8 @@ export class SettingsScene extends UiScene {
       saveSettings(this.settings);
       this.handlers.onChange(this.settings);
     });
+    // Un clic al soltar el deslizador (no por cada input, para no saturar).
+    input.addEventListener('change', () => playUiClick());
 
     row.appendChild(head);
     row.appendChild(input);

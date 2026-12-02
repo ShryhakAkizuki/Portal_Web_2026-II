@@ -16,7 +16,7 @@ export class CreditsScene extends UiScene {
   protected build(): OverlayOptions {
     return {
       title: 'Créditos',
-      subtitle: 'Equipo — Cómputo Visual 2026-II',
+      subtitle: 'Equipo — Computación Visual 2026-II',
       body: this.buildBody(),
       buttons: [{ label: 'Volver', onClick: () => this.router.showMenu() }],
     };

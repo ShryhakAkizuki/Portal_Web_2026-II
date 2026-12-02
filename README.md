@@ -2,7 +2,7 @@
 
 Recreación **académica** de la mecánica de "portales" en 3D, jugable en el
 navegador (Three.js + Rapier + Vite + TypeScript). Proyecto del curso de
-Cómputo Visual (2026-II).
+Computación Visual (2026-II).
 
 ## Equipo
 
@@ -44,7 +44,8 @@ un módulo aislado. La cámara virtual implementa
 
 **Desarrollo.** Construido con Three.js + Rapier + Vite + TypeScript, por fases
 verificables (cada una con pruebas). Las **texturas son procedurales** (generadas
-por código con ruido fBm: albedo + normal maps), sin assets de imagen. El **audio**
+por código con ruido fBm: albedo + normal maps); la única excepción son los
+**grafitis** de pared (PNG de uso público, aplicados como *decals*). El **audio**
 usa la Web Audio API directamente (efectos puntuales, bucles y ambiente). El
 render añade **sombras dinámicas**, **bloom** y *tone mapping*. La lógica crítica
 (matemática de portales, cruce, física) está cubierta por una batería de pruebas
@@ -114,11 +115,18 @@ Créditos de audio (todos CC0):
   nivel — [Kenney](https://kenney.nl) (CC0).
 - Apertura/cierre de puerta — [saangosu](https://freesound.org/people/saangosu/) en Freesound (CC0).
 - Chapoteo de agua (muerte) — colección CC0 pública (ver `public/audio/splash-CC0-LICENSE.txt`).
-- Música del menú — "Another Space Background Track (Observing The Star)", OpenGameArt — CC0.
+- Música del menú y de los niveles — tracks ambientales espaciales de OpenGameArt (CC0; ver
+  `public/audio/menu_music-CC0-LICENSE.txt` y `level_music-CC0-LICENSE.txt`).
 
-Las texturas de los niveles y los modelos del jugador y la pistola son
-**procedurales** (generados por código, incluidos los *normal maps*), sin
-dependencias externas.
+Otros assets:
+
+- Grafitis de pared (`public/textures/graffiti-1..4.png`) — imágenes de uso
+  público, optimizadas a 512×512. Se aplican como *decals* en las paredes de los
+  niveles 2 a 5.
+
+Las texturas de los niveles (salvo los grafitis) y los modelos del jugador y la
+pistola son **procedurales** (generados por código, incluidos los *normal maps*),
+sin dependencias externas.
 
 ## Licencia
 

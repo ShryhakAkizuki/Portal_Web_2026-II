@@ -73,13 +73,24 @@ export class HostWalls {
     }
   }
 
-  dispose(): void {
+  /**
+   * Olvida todos los registros de paredes anfitrionas: elimina las piezas
+   * recortadas y re-habilita las paredes originales. Debe llamarse mientras los
+   * cuerpos siguen vivos (p. ej. antes de descargar el nivel) para no dejar
+   * referencias colgantes en `regs`. `setBodyEnabled` es defensivo si algún
+   * cuerpo ya no existe.
+   */
+  reset(): void {
     for (const reg of this.regs.values()) {
       for (const p of reg.pieces) this.physics.removeBody(p);
       reg.pieces = [];
       this.physics.setBodyEnabled(reg.original, true);
     }
     this.regs.clear();
+  }
+
+  dispose(): void {
+    this.reset();
   }
 
   private rebuild(surfaceId: string): void {

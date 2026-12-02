@@ -75,7 +75,15 @@ export class Renderer implements IRenderer {
     // textura de los portales usa `renderTo` (gl.render directo), sin bloom.
     if (BLOOM.enabled) {
       const size = this.gl.getSize(new Vector2());
-      this.composer = new EffectComposer(this.gl);
+      // El render target por defecto de EffectComposer NO tiene stencil. Los
+      // grafitis (decals) usan el stencil para recortarse donde hay un portal,
+      // así que creamos el target con stencilBuffer activo y se lo pasamos.
+      const composerTarget = new WebGLRenderTarget(
+        Math.max(1, size.x),
+        Math.max(1, size.y),
+        { stencilBuffer: true },
+      );
+      this.composer = new EffectComposer(this.gl, composerTarget);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.composer.addPass(
         new UnrealBloomPass(

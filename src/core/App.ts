@@ -7,6 +7,7 @@ import type { InputManager } from '../systems/InputManager';
 import type { PortalSystem } from '../systems/PortalSystem';
 import type { AudioSystem } from '../systems/AudioSystem';
 import { GameSession } from '../levels/GameSession';
+import { quoteForLevel } from '../levels/levelQuotes';
 import { MenuScene } from '../ui/MenuScene';
 import { CreditsScene } from '../ui/CreditsScene';
 import { VictoryScene } from '../ui/VictoryScene';
@@ -15,8 +16,10 @@ import { DeathScene } from '../ui/DeathScene';
 import { LevelSelectScene } from '../ui/LevelSelectScene';
 import { SettingsScene } from '../ui/SettingsScene';
 import { Hud } from '../ui/Hud';
+import { LevelTransition } from '../ui/LevelTransition';
 import type { Router } from '../ui/Router';
 import { loadSettings, type Settings } from './Storage';
+import { setUiClickSound } from '../ui/uiSound';
 import { runtimeSettings } from '../config';
 import type { LevelData } from '../types/contracts';
 
@@ -54,6 +57,7 @@ export class App implements Router {
 
   start(): void {
     this.applySettings(loadSettings()); // aplica ajustes guardados al arrancar
+    setUiClickSound(() => this.deps.audio.playUiClick()); // clic en botones de UI
     this.game.start();
     window.addEventListener('keydown', this.onKeyDown);
     // Salir del pointer-lock durante el juego (Esc o clic fuera) = pausar.
@@ -91,6 +95,7 @@ export class App implements Router {
   showVictory(): void {
     this.leaveGame();
     this.deps.audio.startMenuMusic();
+    this.deps.audio.playDialogWin(); // voz de cierre al ganar
     void this.scenes.change(new VictoryScene(this));
   }
 
@@ -109,13 +114,77 @@ export class App implements Router {
         portals: this.deps.portals,
         audio: this.deps.audio,
         router: this,
+        transition: (onClosed, caption, idx) => this.runLevelTransition(onClosed, caption, idx),
       },
       this.deps.levels,
       levelIndex,
     );
-    void this.scenes.change(this.session);
-    this.deps.audio.startAmbient();
-    this.deps.input.lockPointer();
+    const session = this.session;
+    const startIdx = Math.min(Math.max(0, levelIndex), this.deps.levels.length - 1);
+    const startQuote = quoteForLevel(this.deps.levels[startIdx].id);
+    this.deps.audio.startLevelMusic();
+    // Cortina de entrada: la pantalla cierra, se construye el primer nivel ya
+    // oculto (en `change`), y al abrir aparece el nivel listo. El puntero se
+    // captura al terminar de abrir para no pedir el lock sobre la cortina.
+    const transition = new LevelTransition();
+    // Congela el bucle mientras cierra la cortina y se construye el primer nivel.
+    this.game.paused = true;
+    void transition
+      .run(
+        () => {
+          if (!this.inGame) {
+            return;
+          }
+          void this.scenes.change(session);
+        },
+        {
+          caption: startQuote,
+          // Voz de bienvenida en sincronía con la frase (cortina ya cerrada).
+          // Devolvemos su duración: la cortina no abre hasta que la voz termina.
+          onReveal: () => (this.inGame ? this.deps.audio.playDialog(startIdx) : 0),
+        },
+      )
+      .then(() => {
+        if (this.inGame) {
+          this.game.paused = false;
+          this.deps.input.lockPointer();
+        }
+      });
+  }
+
+  /**
+   * Reproduce la cortina de transición entre niveles. El intercambio de nivel
+   * (`onClosed`) se ejecuta con la pantalla ya cerrada, de modo que la carga
+   * queda oculta. Si ya no estamos en juego (p. ej. se salió al menú durante la
+   * animación), se cancela el intercambio.
+   */
+  private runLevelTransition(onClosed: () => void, caption: string, levelIndex: number): void {
+    const transition = new LevelTransition();
+    // Congela el bucle de juego mientras dura la cortina: así ningún `update`
+    // (física, portales, syncHoles) se intercala con la descarga/carga del nivel
+    // (evita un use-after-free en Rapier). La cortina anima con su propio rAF.
+    this.game.paused = true;
+    void transition
+      .run(
+        () => {
+          if (this.inGame) {
+            onClosed();
+          }
+        },
+        {
+          caption,
+          // La voz arranca en sincronía con el texto (cortina ya cerrada), no al
+          // final (que es cuando se hace la carga pesada del nivel). Devolvemos su
+          // duración para que la cortina no abra hasta que la voz termine.
+          onReveal: () => (this.inGame ? this.deps.audio.playDialog(levelIndex) : 0),
+        },
+      )
+      .then(() => {
+        // Reanuda solo si seguimos en juego (no si se salió al menú entretanto).
+        if (this.inGame) {
+          this.game.paused = false;
+        }
+      });
   }
 
   /** Aplica ajustes (sensibilidad, FOV, volumen) de forma inmediata. */
@@ -168,7 +237,8 @@ export class App implements Router {
       this.hud.dispose();
       this.hud = null;
     }
-    this.deps.audio.stopAmbient();
+    this.deps.audio.stopLevelMusic();
+    this.deps.audio.stopDialog(); // corta cualquier voz de diálogo en curso
     this.session = null;
     this.inGame = false;
     // Liberar el puntero al salir del juego (victoria, menú…): reaparece el

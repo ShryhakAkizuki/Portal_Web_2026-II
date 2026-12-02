@@ -1,10 +1,33 @@
-import { CircleGeometry, Group, Mesh, MeshBasicMaterial, RingGeometry, Scene } from 'three';
+import {
+  AlwaysStencilFunc,
+  CircleGeometry,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  ReplaceStencilOp,
+  RingGeometry,
+  Scene,
+} from 'three';
 import type { Material } from 'three';
-import { PORTAL_HEIGHT, PORTAL_WIDTH } from '../config';
+import { PORTAL_HEIGHT, PORTAL_WIDTH, PORTAL_STENCIL_REF } from '../config';
 import { frameMatrix, makePortalFrame } from '../math/portalMath';
 import type { PortalColor, PortalState } from '../types/contracts';
 
 const SURFACE_COLOR = 0x0a0a12;
+
+/**
+ * Hace que un material del portal ESCRIBA en el stencil el valor de referencia
+ * allí donde se dibuja. Los decals (grafitis) leen ese stencil y se descartan
+ * en esa zona, de modo que el hueco del portal nunca queda tapado por el grafiti,
+ * de forma independiente a la precisión del buffer de profundidad.
+ */
+function writePortalStencil<T extends Material>(material: T): T {
+  material.stencilWrite = true;
+  material.stencilRef = PORTAL_STENCIL_REF;
+  material.stencilFunc = AlwaysStencilFunc;
+  material.stencilZPass = ReplaceStencilOp;
+  return material;
+}
 const BORDER_COLOR: Record<PortalColor, number> = {
   blue: 0x2d7ff9,
   orange: 0xff8a1f,
@@ -76,12 +99,12 @@ export class PortalVisual {
     group.matrixAutoUpdate = false;
 
     const circle = new CircleGeometry(0.5, 48);
-    const dark = new MeshBasicMaterial({ color: SURFACE_COLOR });
+    const dark = writePortalStencil(new MeshBasicMaterial({ color: SURFACE_COLOR }));
     const surface = new Mesh(circle, dark);
     surface.scale.set(PORTAL_WIDTH, PORTAL_HEIGHT, 1);
 
     const ring = new RingGeometry(0.46, 0.5, 48);
-    const border = new Mesh(ring, new MeshBasicMaterial({ color: BORDER_COLOR[color] }));
+    const border = new Mesh(ring, writePortalStencil(new MeshBasicMaterial({ color: BORDER_COLOR[color] })));
     border.scale.set(PORTAL_WIDTH, PORTAL_HEIGHT, 1);
     border.position.z = 0.001;
 

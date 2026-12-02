@@ -4,7 +4,7 @@
  * licencias; en entornos sin DOM cada generador devuelve null.
  */
 export { hashString } from './noise';
-export { makePanelTexture, makeWallNormal } from './wall';
+export { makePanelTexture, makeWallNormal, makeWallRoughness } from './wall';
 export { makeCeilingTexture, makeCeilingNormal } from './ceiling';
 export { makeCrateTexture } from './crate';
 export { makeDoorTexture } from './door';
