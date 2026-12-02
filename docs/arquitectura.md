@@ -63,6 +63,11 @@ depende de la que está debajo; el acoplamiento entre capas se hace mediante
 +-------------------------------------------------------------------+
 ```
 
+**Diagrama G1 — Capas y dependencias.** El grafo real de *imports* entre
+carpetas —que marca la excepción `levels→gameplay` y la dependencia
+`systems/PortalSystem→math`— sigue en la sección *Grafo de dependencias real
+entre carpetas*.
+
 ```mermaid
 graph TD
     subgraph GAMEPLAY["GAMEPLAY — src/gameplay/"]
@@ -458,6 +463,8 @@ instancia todo **en este orden**:
 8. `Level` con los datos de [src/levels/data/test-room.json](../src/levels/data/test-room.json) → `await scenes.change(level)`.
 9. Controllers del jugador: `PortalGun`, `FootstepController`, `PropHolder`.
 10. `Game` con los callbacks `update`/`render` → `game.start()`.
+
+**Diagrama G4 — Raíz de composición (orden de instancia de `main()`).**
 
 ```mermaid
 graph TD
