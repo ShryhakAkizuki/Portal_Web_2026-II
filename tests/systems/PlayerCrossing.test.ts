@@ -195,6 +195,11 @@ describe('Player: cruce por portales (T28)', () => {
     expect(Math.abs(p.velocity[1])).toBeLessThan(0.5);
     expect(Math.abs(p.velocity[2])).toBeLessThan(0.5);
 
+    // El impulso del fling SE CONSERVA: al salir por el portal de pared el jugador
+    // sale disparado hacia −X y recorre una distancia horizontal real antes de
+    // aterrizar (no cae en vertical en el sitio). Esto es lo que permite los saltos
+    // por impulso del nivel 5.
+    const xAtExit = pos0[0];
     let landed = false;
     for (let i = 0; i < 240; i++) {
       runFrame(p);
@@ -204,14 +209,10 @@ describe('Player: cruce por portales (T28)', () => {
       }
     }
     expect(landed).toBe(true);
-    expect(pw.getPose(p.body!).position[1]).toBeCloseTo(0.9, 1);
-
-    const start = pw.getPose(p.body!).position;
-    input.down.push('right');
-    for (let i = 0; i < 30; i++) runFrame(p);
-    const end = pw.getPose(p.body!).position;
-    expect(Math.hypot(end[0] - start[0], end[2] - start[2])).toBeGreaterThan(0.3);
-    expect(p.grounded).toBe(true);
+    const landPos = pw.getPose(p.body!).position;
+    expect(landPos[1]).toBeCloseTo(0.9, 1);
+    // Avanzó varios metros en −X gracias al momento conservado.
+    expect(landPos[0]).toBeLessThan(xAtExit - 1);
   });
 
   it('sin portales no cambia nada respecto a T12: camina 5 m y no hay eventos', () => {

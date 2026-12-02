@@ -1,6 +1,6 @@
 export const FIXED_STEP = 1 / 60;
 export const MAX_FRAME_TIME = 0.25;
-export const PORTAL_WIDTH = 1.0;
+export const PORTAL_WIDTH = 1.8;
 export const PORTAL_HEIGHT = 2.0;
 export const PORTAL_OFFSET = 0.01;
 export const PORTAL_ZONE_DEPTH = 1.0;
@@ -14,6 +14,12 @@ export const PLAYER = {
   eyeOffset: 0.7,
   walkSpeed: 5, jumpSpeed: 5, gravity: -9.81,
   lookSensitivity: 0.0022, maxPitch: 1.553,
+  // Control en el aire: en el suelo el input fija la velocidad horizontal
+  // directamente; en el aire se CONSERVA el momento horizontal (p. ej. el
+  // impulso de un fling por portales) y el input solo lo ajusta poco a poco.
+  // `airControl` ∈ [0,1] = cuánto puede empujar el input por segundo hacia la
+  // dirección deseada mientras vuelas (0 = nada, 1 = como en el suelo en ~1 s).
+  airControl: 2.5,
 } as const;
 export const INTERACT_RANGE = 2.5;
 export const HOLD_DISTANCE = 1.5;
@@ -37,7 +43,8 @@ export const LAYER_AVATAR = 2;
 // Viewmodel de la pistola de portales (modelo procedural anclado a la cámara).
 export const PORTAL_GUN_VIEWMODEL = {
   // Offset respecto al ojo (cámara): derecha, abajo, delante (−Z = hacia donde mira).
-  offset: [0.28, -0.26, -0.55] as const,
+  // Más cerca de la cámara y bajada para que se vea "en la mano" del jugador.
+  offset: [0.2, -0.2, -0.32] as const,
   scale: 0.5,
   // Retroceso al disparar: distancia que retrocede en Z y velocidad de recuperación.
   recoilKick: 0.08,
