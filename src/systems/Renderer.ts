@@ -1,14 +1,20 @@
 import {
+  ACESFilmicToneMapping,
   AmbientLight,
   Color,
   DirectionalLight,
+  PCFSoftShadowMap,
   PerspectiveCamera,
   SRGBColorSpace,
   Scene as ThreeScene,
+  Vector2,
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
-import { LAYER_AVATAR, LAYER_VIEWMODEL } from '../config';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { BLOOM, LAYER_AVATAR, LAYER_VIEWMODEL, LIGHTING } from '../config';
 import type { IRenderer } from '../types/contracts';
 
 export function clampPixelRatio(dpr: number, max = 2): number {
@@ -20,19 +26,36 @@ export class Renderer implements IRenderer {
   readonly scene: ThreeScene;
   readonly camera: PerspectiveCamera;
 
+  private readonly composer: EffectComposer | null = null;
+
   constructor(canvas: HTMLCanvasElement) {
     this.gl = new WebGLRenderer({ canvas, antialias: true });
     this.gl.setPixelRatio(clampPixelRatio(window.devicePixelRatio));
     this.gl.outputColorSpace = SRGBColorSpace;
+    this.gl.toneMapping = ACESFilmicToneMapping;
+    this.gl.toneMappingExposure = 1.0;
     this.gl.localClippingEnabled = true;
-    this.gl.shadowMap.enabled = false;
+    // Sombras dinámicas suaves.
+    this.gl.shadowMap.enabled = true;
+    this.gl.shadowMap.type = PCFSoftShadowMap;
 
     this.scene = new ThreeScene();
     this.scene.background = new Color(0x1b1e26);
 
-    const ambient = new AmbientLight(0xffffff, 0.6);
-    const dir = new DirectionalLight(0xffffff, 1.2);
-    dir.position.set(5, 10, 3);
+    const ambient = new AmbientLight(0xffffff, LIGHTING.ambient);
+    const dir = new DirectionalLight(0xffffff, LIGHTING.directional);
+    dir.position.set(...LIGHTING.dirPosition);
+    dir.castShadow = true;
+    dir.shadow.mapSize.set(LIGHTING.shadowMapSize, LIGHTING.shadowMapSize);
+    const span = LIGHTING.shadowCamSpan;
+    dir.shadow.camera.left = -span;
+    dir.shadow.camera.right = span;
+    dir.shadow.camera.top = span;
+    dir.shadow.camera.bottom = -span;
+    dir.shadow.camera.near = LIGHTING.shadowCamNear;
+    dir.shadow.camera.far = LIGHTING.shadowCamFar;
+    dir.shadow.bias = LIGHTING.shadowBias;
+    dir.shadow.normalBias = LIGHTING.shadowNormalBias;
     this.scene.add(ambient, dir);
 
     const aspect = canvas.width / canvas.height || 1;
@@ -47,16 +70,38 @@ export class Renderer implements IRenderer {
     // pistola) se recorran al renderizar: WebGLRenderer.render(scene, camera)
     // solo dibuja lo que cuelga de `scene`, no de la cámara por sí sola.
     this.scene.add(this.camera);
+
+    // Post-procesado (bloom) solo en el pase final a pantalla. El render a
+    // textura de los portales usa `renderTo` (gl.render directo), sin bloom.
+    if (BLOOM.enabled) {
+      const size = this.gl.getSize(new Vector2());
+      this.composer = new EffectComposer(this.gl);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.composer.addPass(
+        new UnrealBloomPass(
+          new Vector2(size.x, size.y),
+          BLOOM.strength,
+          BLOOM.radius,
+          BLOOM.threshold,
+        ),
+      );
+      this.composer.setPixelRatio(clampPixelRatio(window.devicePixelRatio));
+    }
   }
 
   resize(width: number, height: number): void {
     this.gl.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    this.composer?.setSize(width, height);
   }
 
   render(): void {
-    this.gl.render(this.scene, this.camera);
+    if (this.composer !== null) {
+      this.composer.render();
+    } else {
+      this.gl.render(this.scene, this.camera);
+    }
   }
 
   renderTo(target: WebGLRenderTarget, camera: PerspectiveCamera): void {
@@ -67,6 +112,7 @@ export class Renderer implements IRenderer {
   }
 
   dispose(): void {
+    this.composer?.dispose();
     this.gl.dispose();
   }
 }

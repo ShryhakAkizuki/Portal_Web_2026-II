@@ -44,6 +44,8 @@ export class Door extends Mechanism {
       }),
     );
     mesh.position.set(def.position[0], def.position[1], def.position[2]);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     this.attachMesh(mesh);
 
     this.unsubs.push(

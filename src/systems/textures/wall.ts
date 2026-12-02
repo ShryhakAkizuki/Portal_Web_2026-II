@@ -1,5 +1,10 @@
 import { type Texture } from 'three';
-import { finalize, makeCanvas, makeFbm } from './noise';
+import { finalize, makeCanvas, makeFbm, makeNormalMap } from './noise';
+
+/** Mapa de normales del hormigón de pared (relieve del grano fBm). */
+export function makeWallNormal(size = 256, seed = 1): Texture | null {
+  return makeNormalMap(makeFbm(seed, 4, 4), size, 1.1);
+}
 
 /**
  * Pared tipo instalación: hormigón con grano fBm y juntas de panel. Las

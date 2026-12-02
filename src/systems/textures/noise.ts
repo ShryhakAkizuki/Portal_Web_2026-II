@@ -1,4 +1,4 @@
-import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three';
+import { CanvasTexture, LinearSRGBColorSpace, RepeatWrapping, SRGBColorSpace } from 'three';
 
 /**
  * Utilidades compartidas para las texturas procedurales (canvas 2D, ruido fBm
@@ -29,6 +29,60 @@ export function finalize(canvas: HTMLCanvasElement): CanvasTexture {
   tex.wrapS = RepeatWrapping;
   tex.wrapT = RepeatWrapping;
   tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/**
+ * Mapa de normales tileable a partir de un campo de altura (`height`, [0,1]).
+ * Usa diferencias centrales (envolviendo las coordenadas para que casen los
+ * bordes) y codifica la normal en RGB. `strength` controla el relieve.
+ *
+ * Importante: un normal map NO va en espacio sRGB; se etiqueta como lineal.
+ * Devuelve null sin DOM.
+ */
+export function makeNormalMap(
+  height: (x: number, y: number) => number,
+  size = 256,
+  strength = 1.5,
+): CanvasTexture | null {
+  const made = makeCanvas(size);
+  if (made === null) {
+    return null;
+  }
+  const { canvas, ctx } = made;
+  const img = ctx.createImageData(size, size);
+  const data = img.data;
+  const step = 1 / size;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const v = y / size;
+      // Pendiente por diferencias centrales (dominio tileable [0,1)).
+      const hl = height((u - step + 1) % 1, v);
+      const hr = height((u + step) % 1, v);
+      const hd = height(u, (v - step + 1) % 1);
+      const hu = height(u, (v + step) % 1);
+      const dx = (hl - hr) * strength;
+      const dy = (hd - hu) * strength;
+      // Normal = normalize(dx, dy, 1) → [0,1] en RGB.
+      const inv = 1 / Math.sqrt(dx * dx + dy * dy + 1);
+      const nx = dx * inv;
+      const ny = dy * inv;
+      const nz = inv;
+      const idx = (y * size + x) * 4;
+      data[idx] = (nx * 0.5 + 0.5) * 255;
+      data[idx + 1] = (ny * 0.5 + 0.5) * 255;
+      data[idx + 2] = (nz * 0.5 + 0.5) * 255;
+      data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+
+  const tex = new CanvasTexture(canvas);
+  tex.wrapS = RepeatWrapping;
+  tex.wrapT = RepeatWrapping;
+  tex.colorSpace = LinearSRGBColorSpace; // los normal maps son datos, no color
   tex.anisotropy = 4;
   return tex;
 }
