@@ -1,7 +1,12 @@
 import { BoxGeometry, Mesh, MeshStandardMaterial } from 'three';
 import { BaseEntity, type EntityDeps } from './Entity';
-import { PROP_IMPACT } from '../config';
+import { makeCrateTexture } from '../systems/textures';
+import { ALL_GROUPS, GROUPS, PROP_IMPACT } from '../config';
 import type { IEventBus, IPlayer, IProp, Vec3 } from '../types/contracts';
+
+// Mientras se sostiene, el cubo colisiona con todo MENOS con el jugador, para que
+// no se detecte como suelo (ni permita saltar sobre él para "volar").
+const PROP_FILTER_HELD = ALL_GROUPS & ~GROUPS.PLAYER;
 
 const RELEASE_SPEED_LIMIT = 10;
 
@@ -10,12 +15,14 @@ export class Prop extends BaseEntity implements IProp {
   held = false;
 
   private readonly bus: IEventBus;
+  private readonly spawn: Vec3;
   private readonly prevVel: Vec3 = [0, 0, 0];
   private impactCooldown = 0;
 
   constructor(deps: EntityDeps, bus: IEventBus, id: string, position: Vec3) {
     super(id, 'prop', deps);
     this.bus = bus;
+    this.spawn = [position[0], position[1], position[2]];
     this.body = deps.physics.createBody({
       type: 'dynamic',
       position,
@@ -25,11 +32,21 @@ export class Prop extends BaseEntity implements IProp {
       userData: { entityId: id, kind: 'prop' },
     });
 
+    const crate = makeCrateTexture();
     const mesh = new Mesh(
       new BoxGeometry(0.6, 0.6, 0.6),
-      new MeshStandardMaterial({ color: 0xf2a03d, roughness: 0.6, metalness: 0.1 }),
+      new MeshStandardMaterial({
+        color: crate !== null ? 0xffffff : 0xf2a03d,
+        map: crate,
+        roughness: 0.5,
+        metalness: 0.35,
+        emissive: 0x0a2240,
+        emissiveIntensity: crate !== null ? 0.5 : 0,
+      }),
     );
     mesh.position.set(position[0], position[1], position[2]);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     this.attachMesh(mesh);
 
     // Sincroniza la velocidad de referencia con el estado inicial del cuerpo
@@ -73,6 +90,22 @@ export class Prop extends BaseEntity implements IProp {
     }
   }
 
+  /** Devuelve el cubo a su posición inicial (si cayó al vacío). */
+  respawn(): void {
+    if (!this.body) {
+      return;
+    }
+    if (this.held) {
+      this.release();
+    }
+    this.deps.physics.setPose(this.body, this.spawn);
+    this.deps.physics.setVelocity(this.body, [0, 0, 0], [0, 0, 0]);
+    this.prevVel[0] = 0;
+    this.prevVel[1] = 0;
+    this.prevVel[2] = 0;
+    this.resetInterpolation();
+  }
+
   onTeleport(): void {
     // Tras cruzar un portal la velocidad cambia de golpe: sincronizamos la
     // referencia y aplicamos cooldown para no disparar un impacto fantasma.
@@ -89,6 +122,8 @@ export class Prop extends BaseEntity implements IProp {
     this.held = true;
     if (this.body) {
       this.deps.physics.setGravityScale(this.body, 0);
+      // El cubo sostenido deja de colisionar con el jugador (no es "suelo").
+      this.deps.physics.setCollisionFilter(this.body, GROUPS.PROP, PROP_FILTER_HELD);
     }
     this.bus.emit('prop:grabbed', { id: this.id });
   }
@@ -97,6 +132,8 @@ export class Prop extends BaseEntity implements IProp {
     this.held = false;
     if (this.body) {
       this.deps.physics.setGravityScale(this.body, 1);
+      // Restaura la colisión completa (vuelve a ser sólido para el jugador).
+      this.deps.physics.setCollisionFilter(this.body, GROUPS.PROP, ALL_GROUPS);
       const { linear } = this.deps.physics.getVelocity(this.body);
       const speed = Math.hypot(linear[0], linear[1], linear[2]);
       if (speed > RELEASE_SPEED_LIMIT) {

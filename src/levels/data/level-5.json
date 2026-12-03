@@ -1,0 +1,35 @@
+{
+  "id": "level-5",
+  "name": "05 — Impulso",
+  "killY": -20,
+  "spawn": { "position": [-7, 0, 7], "yaw": 0 },
+  "geometry": [
+    { "id": "floor", "position": [-4, -0.5, 0], "size": [12, 1, 20], "portalable": true },
+    { "id": "pit-floor", "position": [6, -14.5, 0], "size": [8, 1, 20], "portalable": true },
+    { "id": "pit-wall-right", "position": [9.75, -7, 0], "size": [0.5, 15, 20], "portalable": false },
+    { "id": "pit-wall-front", "position": [6, -7, -9.75], "size": [8, 15, 0.5], "portalable": false },
+    { "id": "pit-wall-back", "position": [6, -7, 9.75], "size": [8, 15, 0.5], "portalable": false },
+    { "id": "pit-edge", "position": [2, -7, 0], "size": [0.5, 15, 20], "portalable": false },
+    { "id": "ledge", "position": [5, 5.5, -4], "size": [6, 1, 5], "portalable": false },
+    { "id": "ledge-back", "position": [5, 8.5, -6.25], "size": [6, 6, 0.5], "portalable": false },
+    { "id": "ledge-ramp", "position": [1.5, 2.75, -4], "size": [3, 0.5, 5], "portalable": false },
+    { "id": "wall-back", "position": [0, 5, 10], "size": [20, 14, 0.5], "portalable": true },
+    { "id": "wall-front", "position": [0, 5, -10], "size": [20, 14, 0.5], "portalable": true },
+    { "id": "wall-left", "position": [-10, 5, 0], "size": [0.5, 14, 20], "portalable": true },
+    { "id": "launch-wall", "position": [9.75, 8, 0], "size": [0.5, 8, 20], "portalable": true },
+    { "id": "gate-top", "position": [-7, 8.75, -7], "size": [3, 7.5, 0.5], "portalable": true },
+    { "id": "gate-l", "position": [-9.25, 5, -7], "size": [1.5, 14, 0.5], "portalable": true },
+    { "id": "gate-r", "position": [2.125, 5, -7], "size": [15.25, 14, 0.5], "portalable": true },
+    { "id": "lintel", "position": [-7, 4.5, -7], "size": [3, 1, 0.5], "portalable": false },
+    { "id": "cell-l", "position": [-8.75, 2, -8.25], "size": [0.5, 5, 2.5], "portalable": false },
+    { "id": "cell-r", "position": [-5.25, 2, -8.25], "size": [0.5, 5, 2.5], "portalable": false },
+    { "id": "ceiling", "position": [0, 12, 0], "size": [20, 0.5, 20], "portalable": false, "surface": "ceiling" }
+  ],
+  "entities": [
+    { "type": "decal", "id": "graffiti", "position": [-9.74, 3, 3], "size": [3.4, 3.4], "normal": [1, 0, 0], "image": "textures/graffiti-4.png" },
+    { "type": "cube", "id": "cube-1", "position": [-7, 1, 2] },
+    { "type": "button", "id": "button-ledge", "position": [5, 6.05, -4] },
+    { "type": "door", "id": "door-1", "position": [-7, 2, -7], "size": [3, 4, 0.5], "opensOn": ["button-ledge"], "mode": "any" },
+    { "type": "exit", "id": "exit", "position": [-7, 0.6, -9], "size": [1.5, 1.6, 1.2] }
+  ]
+}

@@ -75,8 +75,9 @@ describe('math/faceMath', () => {
       const r = fitPortalOnFace(WALL, [4.8, 3.8, 0], FACE, UP_WALL, PORTAL_WIDTH, PORTAL_HEIGHT);
       expect(r.ok).toBe(true);
       expect(r.center[2]).toBe(0);
-      expect(r.center[0]).toBeCloseTo(4.5);
-      expect(r.center[1]).toBeCloseTo(3);
+      // Centro limitado al borde: x = 5 − PORTAL_WIDTH/2, y = 4 − PORTAL_HEIGHT/2.
+      expect(r.center[0]).toBeCloseTo(5 - PORTAL_WIDTH / 2);
+      expect(r.center[1]).toBeCloseTo(4 - PORTAL_HEIGHT / 2);
     });
 
     it('signo +1: el centro queda en max[axis]', () => {
@@ -97,8 +98,9 @@ describe('math/faceMath', () => {
       const r = fitPortalOnFace(floor, [4.9, 0, -4.9], { axis: 1, sign: -1 }, [0, 0, -1], PORTAL_WIDTH, PORTAL_HEIGHT);
       expect(r.ok).toBe(true);
       expect(r.center[1]).toBe(-0.5);
-      expect(r.center[0]).toBeCloseTo(4.5);
-      expect(r.center[2]).toBeCloseTo(-4);
+      // Ancho en X (clamp a 5 − PORTAL_WIDTH/2), alto en Z (clamp a −5 + PORTAL_HEIGHT/2).
+      expect(r.center[0]).toBeCloseTo(5 - PORTAL_WIDTH / 2);
+      expect(r.center[2]).toBeCloseTo(-5 + PORTAL_HEIGHT / 2);
     });
   });
 

@@ -109,6 +109,24 @@ export class PortalSystem implements IPortalSystem {
     this.syncHoles();
   }
 
+  /**
+   * Limpia ambos portales, sus huecos de pared, los clones y las entidades
+   * seguidas. Debe llamarse ANTES de descargar el nivel, mientras los cuerpos
+   * anfitriones siguen vivos (si no, reconstruir huecos tocaría cuerpos ya
+   * eliminados). Útil al encadenar niveles.
+   */
+  clear(): void {
+    this.remove('blue');
+    this.remove('orange');
+    this.clones.update([], this.portals, this.renderer);
+    this.tracked.clear();
+    // Vaciar también el registro de paredes anfitrionas: `clearHole` por color no
+    // elimina las entradas de `regs`, que retendrían referencias a cuerpos del
+    // nivel que se va a descargar (quedarían colgantes). `reset` libera las piezas
+    // recortadas y olvida esas referencias mientras los cuerpos aún están vivos.
+    this.hostWalls.reset();
+  }
+
   get(color: PortalColor): PortalState | null {
     return this.portals.get(color) ?? null;
   }

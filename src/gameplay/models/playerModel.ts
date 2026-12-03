@@ -9,6 +9,7 @@ import {
   type Material,
 } from 'three';
 import { LAYER_AVATAR, PLAYER } from '../../config';
+import { loadCharacter } from './characterGltf';
 
 /**
  * Avatar simple del jugador: una cápsula (cuerpo) con un pequeño "morro" cónico
@@ -22,16 +23,14 @@ import { LAYER_AVATAR, PLAYER } from '../../config';
 export function createPlayerAvatar(): Group {
   const group = new Group();
 
+  // Avatar procedural de respaldo (se ve de inmediato y en entornos sin red).
   const bodyMat = new MeshStandardMaterial({ color: new Color(0x3a7bd5), roughness: 0.6 });
-  // CapsuleGeometry usa (radius, length), donde length es la parte cilíndrica;
-  // la altura total es length + 2*radius, que coincide con la cápsula física.
   const body = new Mesh(new CapsuleGeometry(PLAYER.radius, PLAYER.halfHeight * 2), bodyMat);
   group.add(body);
 
-  // "Morro" al frente para ver la orientación al cruzar el portal.
   const faceMat = new MeshStandardMaterial({ color: new Color(0xffd166), roughness: 0.5 });
   const nose = new Mesh(new ConeGeometry(PLAYER.radius * 0.35, PLAYER.radius * 0.9, 12), faceMat);
-  nose.rotation.x = Math.PI / 2; // apunta hacia -Z (frente del jugador)
+  nose.rotation.x = Math.PI / 2;
   nose.position.set(0, PLAYER.eyeOffset - PLAYER.halfHeight - PLAYER.radius, -PLAYER.radius);
   group.add(nose);
 
@@ -44,6 +43,22 @@ export function createPlayerAvatar(): Group {
   }
 
   group.traverse((o) => o.layers.set(LAYER_AVATAR));
+
+  // Sustituir por el modelo glTF cuando cargue (altura total de la cápsula).
+  const total = (PLAYER.halfHeight + PLAYER.radius) * 2;
+  void loadCharacter(total).then((model) => {
+    if (model === null) {
+      return;
+    }
+    group.clear();
+    // El modelo viene con pies en y=0; el grupo del avatar está centrado en el
+    // cuerpo, así que lo bajamos media altura. Mira a −Z como el jugador.
+    model.position.y = -(PLAYER.halfHeight + PLAYER.radius);
+    model.rotation.y = Math.PI;
+    model.traverse((o) => o.layers.set(LAYER_AVATAR));
+    group.add(model);
+  });
+
   return group;
 }
 

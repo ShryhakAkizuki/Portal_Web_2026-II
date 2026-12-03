@@ -1,4 +1,4 @@
-import { PLAYER } from '../config';
+import { PLAYER, runtimeSettings } from '../config';
 import { Vector3 } from 'three';
 import type { Matrix4 } from 'three';
 import { BaseEntity, type EntityDeps } from './Entity';
@@ -52,8 +52,31 @@ export class Player extends BaseEntity implements IPlayer {
 
     const sinY = Math.sin(this.yaw);
     const cosY = Math.cos(this.yaw);
-    this.velocity[0] = (cosY * axis.x - sinY * axis.y) * PLAYER.walkSpeed;
-    this.velocity[2] = (-sinY * axis.x - cosY * axis.y) * PLAYER.walkSpeed;
+    // Dirección de desplazamiento deseada por el input, en el plano horizontal.
+    const wishX = (cosY * axis.x - sinY * axis.y) * PLAYER.walkSpeed;
+    const wishZ = (-sinY * axis.x - cosY * axis.y) * PLAYER.walkSpeed;
+
+    // Rapidez horizontal actual: si supera la de caminar, el jugador trae un
+    // impulso "extra" (p. ej. un fling por portales) que NO debe borrarse.
+    const speed = Math.hypot(this.velocity[0], this.velocity[2]);
+    const flung = !this.grounded && speed > PLAYER.walkSpeed + 1e-3;
+
+    if (!flung) {
+      // Caso normal (en el suelo, o en el aire a velocidad de caminar o menos):
+      // control directo y responsivo, el input fija la velocidad horizontal.
+      this.velocity[0] = wishX;
+      this.velocity[2] = wishZ;
+    } else {
+      // En vuelo con impulso: CONSERVAR el momento horizontal (el fling te lleva
+      // hacia adelante) y dejar que el input solo lo ajuste un poco (air control),
+      // sin frenarlo ni capearlo a la velocidad de caminar.
+      const mag = Math.hypot(axis.x, axis.y);
+      if (mag > 0) {
+        const k = Math.min(1, PLAYER.airControl * dt);
+        this.velocity[0] += (wishX - this.velocity[0]) * k;
+        this.velocity[2] += (wishZ - this.velocity[2]) * k;
+      }
+    }
 
     this.velocity[1] += PLAYER.gravity * dt;
     if (this.grounded && this.velocity[1] < 0) {
@@ -95,12 +118,9 @@ export class Player extends BaseEntity implements IPlayer {
   }
 
   look(dx: number, dy: number): void {
-    this.yaw -= dx * PLAYER.lookSensitivity;
-    this.pitch = clamp(
-      this.pitch - dy * PLAYER.lookSensitivity,
-      -PLAYER.maxPitch,
-      PLAYER.maxPitch,
-    );
+    const s = PLAYER.lookSensitivity * runtimeSettings.sensitivity;
+    this.yaw -= dx * s;
+    this.pitch = clamp(this.pitch - dy * s, -PLAYER.maxPitch, PLAYER.maxPitch);
   }
 
   lookDirection(): Vec3 {

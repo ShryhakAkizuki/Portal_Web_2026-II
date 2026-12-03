@@ -1,7 +1,9 @@
 import {
+  AlwaysStencilFunc,
   DoubleSide,
   Matrix4,
   PerspectiveCamera,
+  ReplaceStencilOp,
   ShaderMaterial,
   Vector2,
   Vector3,
@@ -13,6 +15,7 @@ import {
   PORTAL_HEIGHT,
   PORTAL_OFFSET,
   PORTAL_RECURSION,
+  PORTAL_STENCIL_REF,
   PORTAL_WIDTH,
 } from '../config';
 import { obliqueNearProjection, portalTransform } from '../math/portalMath';
@@ -167,6 +170,12 @@ export class PortalViews {
         vertexShader: SURFACE_VERTEX,
         fragmentShader: SURFACE_FRAGMENT,
         side: DoubleSide,
+        // Escribe el stencil del portal: los grafitis (decals) se descartan sobre
+        // esta zona, dejando ver el hueco del portal por encima del grafiti.
+        stencilWrite: true,
+        stencilRef: PORTAL_STENCIL_REF,
+        stencilFunc: AlwaysStencilFunc,
+        stencilZPass: ReplaceStencilOp,
       });
       this.materials.set(color, material);
     } else {

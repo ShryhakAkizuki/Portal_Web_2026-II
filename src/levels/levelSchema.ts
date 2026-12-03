@@ -63,7 +63,7 @@ function uniqueId(v: unknown, path: string, seen: Map<string, string>, label: st
 }
 
 
-const ENTITY_TYPES = ['cube', 'button', 'door', 'exit'] as const;
+const ENTITY_TYPES = ['cube', 'button', 'door', 'exit', 'water', 'decal'] as const;
 const DOOR_MODES = ['all', 'any'] as const;
 
 export function validateLevel(data: unknown): LevelData {
@@ -71,6 +71,10 @@ export function validateLevel(data: unknown): LevelData {
 
   requireString(root.id, 'id');
   requireString(root.name, 'name');
+
+  if (root.killY !== undefined) {
+    requireNumber(root.killY, 'killY');
+  }
 
   const spawn = requireObject(root.spawn, 'spawn');
   vec3(spawn.position, 'spawn.position');
@@ -112,6 +116,17 @@ export function validateLevel(data: unknown): LevelData {
     } else if (type === 'exit') {
       exitCount += 1;
       vec3(ent.size, `${path}.size`, true);
+    } else if (type === 'water') {
+      vec3(ent.size, `${path}.size`, true);
+    } else if (type === 'decal') {
+      const sz = requireArray(ent.size, `${path}.size`);
+      if (sz.length !== 2) throw new LevelError(`${path}.size`, 'debe tener 2 componentes [ancho,alto]');
+      sz.forEach((n, j) => {
+        const v = requireNumber(n, `${path}.size[${j}]`);
+        if (v <= 0) throw new LevelError(`${path}.size[${j}]`, 'debe ser > 0');
+      });
+      vec3(ent.normal, `${path}.normal`);
+      requireString(ent.image, `${path}.image`);
     } else if (type === 'door') {
       vec3(ent.size, `${path}.size`, true);
       const opensOnArr = requireArray(ent.opensOn, `${path}.opensOn`);

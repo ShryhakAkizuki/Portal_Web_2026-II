@@ -191,6 +191,26 @@ describe('PropHolder (T30)', () => {
     expect(released).toEqual(['cubo-1']);
   });
 
+  it('al cruzar un portal NO suelta el cubo: lo resincroniza delante de la cámara', () => {
+    frame('interact');
+    for (let i = 0; i < 30; i++) frame();
+    expect(cube.held).toBe(true);
+
+    const released: string[] = [];
+    bus.on('prop:released', (d) => released.push(d.id));
+
+    // Simula el cruce: el cubo salta lejos (como tras teletransporte) y se
+    // emite portal:crossed para el jugador en el mismo frame.
+    pw.setPose(cube.body!, [20, 1.6, -20]);
+    bus.emit('portal:crossed', { entityId: 'player', entering: 'blue' });
+    frame();
+
+    expect(cube.held).toBe(true); // no se soltó
+    expect(released).toEqual([]);
+    // El cubo quedó recolocado cerca del punto de sujeción, no a 20m.
+    expect(distToEye()).toBeLessThan(HOLD_DISTANCE + 0.3);
+  });
+
   it('girando la mirada el cubo se mueve al nuevo objetivo (sigue a lookDirection)', () => {
     frame('interact');
     for (let i = 0; i < 30; i++) frame();
@@ -203,5 +223,21 @@ describe('PropHolder (T30)', () => {
     const d = Math.hypot(p[0] - target[0], p[1] - target[1], p[2] - target[2]);
     expect(d).toBeLessThan(0.2);
     expect(p[0]).toBeGreaterThan(1);
+  });
+
+  it('mirando al suelo el cubo NO queda bajo los pies (no empuja al jugador fuera del mapa)', () => {
+    frame('interact');
+    // Mira casi en vertical hacia abajo.
+    player.dir = [0, -1, 0];
+    for (let i = 0; i < 90; i++) frame();
+
+    // Pies del jugador: centro del cuerpo (0.9) − (halfHeight 0.6 + radius 0.3) = 0.
+    const feetY = pw.getPose(player.body!).position[1] - 0.9;
+    const p = cubePos();
+    // El cubo se mantiene por encima de los pies (no se mete en el suelo bajo
+    // el jugador), con holgura, aunque se mire totalmente hacia abajo.
+    expect(p[1]).toBeGreaterThan(feetY + 0.3);
+    // Y no se aleja en horizontal (sigue sostenido, no se dispara).
+    expect(Math.hypot(p[0] - player.eyePosition[0], p[2] - player.eyePosition[2])).toBeLessThan(HOLD_DISTANCE + 0.1);
   });
 });

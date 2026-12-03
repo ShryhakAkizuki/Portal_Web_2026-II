@@ -6,6 +6,7 @@ import { PhysicsWorld } from '../../src/systems/PhysicsWorld';
 import { Prop } from '../../src/gameplay/Prop';
 import type { EntityDeps } from '../../src/gameplay/Entity';
 import type { IPlayer, IRenderer, Vec3 } from '../../src/types/contracts';
+import { GROUPS } from '../../src/config';
 
 const FAKE_PLAYER = {} as IPlayer;
 
@@ -58,6 +59,20 @@ describe('Prop (T27)', () => {
     expect(grabbed).toEqual(['cubo-1']);
   });
 
+  it('grab: el cubo deja de colisionar con el jugador (no es "suelo" al sostenerlo)', () => {
+    const p = make();
+    p.grab(FAKE_PLAYER);
+    // El filtro de colisión (16 bits bajos) ya no incluye el grupo PLAYER.
+    const groups = p.body!.collider.collisionGroups();
+    const filter = groups & 0xffff;
+    expect(filter & GROUPS.PLAYER).toBe(0); // no colisiona con el jugador
+    expect(filter & GROUPS.WORLD).toBe(GROUPS.WORLD); // sí con el mundo
+
+    p.release();
+    const after = p.body!.collider.collisionGroups() & 0xffff;
+    expect(after & GROUPS.PLAYER).toBe(GROUPS.PLAYER); // vuelve a ser sólido
+  });
+
   it('release: held false, gravityScale 1, velocidad limitada a 10 m/s y evento prop:released', () => {
     const p = make();
     p.grab(FAKE_PLAYER);
@@ -70,6 +85,19 @@ describe('Prop (T27)', () => {
     const v = pw.getVelocity(p.body!).linear;
     expect(Math.hypot(v[0], v[1], v[2])).toBeCloseTo(10, 5);
     expect(released).toEqual(['cubo-1']);
+  });
+
+  it('respawn devuelve el cubo a su posición inicial y anula velocidad', () => {
+    const p = make([2, 3, -1]);
+    pw.setPose(p.body!, [50, -40, 50]);
+    pw.setVelocity(p.body!, [10, -20, 5]);
+    p.respawn();
+    const pose = pw.getPose(p.body!);
+    expect(pose.position[0]).toBeCloseTo(2, 5);
+    expect(pose.position[1]).toBeCloseTo(3, 5);
+    expect(pose.position[2]).toBeCloseTo(-1, 5);
+    const v = pw.getVelocity(p.body!).linear;
+    expect(Math.hypot(v[0], v[1], v[2])).toBeCloseTo(0, 5);
   });
 
   it('dispose quita el cuerpo y la malla, libera recursos; es idempotente', () => {
